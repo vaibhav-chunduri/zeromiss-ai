@@ -24,6 +24,10 @@ Then open **http://localhost:8000** and click *Start camera*.
 Stand side-on with your shooting shoulder nearest the lens, whole body in frame including
 your feet, and shoot.
 
+After each shot a bar appears asking where the ball went — **Made / Short / Long / Left /
+Right / Rimmed out**. One tap. Those labels are the entire dataset for the model below; an
+unlabelled shot cannot be trained on. Hit **Export** when you are done to download them.
+
 ---
 
 ## What it measures, and which measurements actually matter
@@ -63,8 +67,11 @@ the published standard deviation for professional players:
 - **amber** — 1 to 2 SD away
 - **red** — more than 2 SD away
 
-Targets change with shot type, because the reference data does: professionals dip to 121.5°
-at the free-throw line and 112.5° behind the arc.
+Targets come from the **free throw**, the most standardised shot in the literature: fixed
+distance, no defender, no movement into the shot. (`reference/shooting_reference.json` also
+carries two- and three-point values, and `src/formlib.py` still accepts a `--shot-type`
+argument, but the browser tool deliberately exposes one reference so the feedback stays
+simple.)
 
 ---
 
@@ -151,8 +158,7 @@ The tool tells you how far you are from a reference. It does not prove the refer
 .venv/bin/python train/train_outcome_model.py shots.json
 ```
 
-Export your shots from the tool, label each `outcome` by hand (`make` / `short` / `long` /
-`left` / `right`), then run it. It fits a majority-class baseline, logistic regression and
+Label each shot in the tool as you go, hit Export, then run this on the downloaded file. It fits a majority-class baseline, logistic regression and
 gradient boosting under stratified cross-validation, then runs a 1,000-shuffle permutation
 test.
 

@@ -52,10 +52,14 @@
   button:hover:not(:disabled),select:hover{border-color:var(--ink-faint)}
   button:disabled{opacity:.38;cursor:not-allowed}
   button.go{background:var(--accent);border-color:var(--accent);color:#1a1507;font-weight:600}
-  .seg{display:inline-flex;border:1px solid var(--rule)}
-  .seg button{border:none;border-right:1px solid var(--rule);padding:8px 14px;background:transparent}
-  .seg button:last-child{border-right:none}
-  .seg button[aria-pressed="true"]{background:var(--panel);color:var(--accent);font-weight:600}
+  .label-row{margin-top:14px;padding:13px 15px;border:1px solid var(--accent);background:#211c0d;display:none}
+  .label-row.on{display:block}
+  .label-row p{margin:0 0 9px;font-size:13px}
+  .label-row p b{color:var(--accent)}
+  .label-row .opts{display:flex;gap:7px;flex-wrap:wrap}
+  .label-row button{padding:7px 13px;font-size:12.5px}
+  .label-row button.made{border-color:var(--good);color:var(--good)}
+  .label-row button.skip{color:var(--ink-faint)}
 
   .status{margin-top:13px;font-size:12.5px;color:var(--ink-dim);min-height:34px}
   .status b{color:var(--ink)}
@@ -129,11 +133,6 @@
     <div class="bar">
       <button class="go" id="btnStart">Start camera</button>
       <button id="btnStop" disabled>Stop</button>
-      <span class="seg" role="group" aria-label="Shot type">
-        <button data-shot="free_throw" aria-pressed="true">Free throw</button>
-        <button data-shot="two_point" aria-pressed="false">Two&#8209;point</button>
-        <button data-shot="three_point" aria-pressed="false">Three&#8209;point</button>
-      </span>
       <select id="selHand" aria-label="Shooting hand">
         <option value="right" selected>Right&#8209;handed</option>
         <option value="left">Left&#8209;handed</option>
@@ -146,6 +145,20 @@
       Stand <b>side&#8209;on</b> to the camera with your shooting shoulder nearest the lens.
       Whole body in frame, feet included. The dots turn green when a joint is inside the reference range.
     </p>
+
+    <div class="label-row" id="labelRow">
+      <p><b>Shot <span id="labelN">1</span></b> &mdash; where did it go? Labelling builds the
+         dataset that trains the prediction model. Miss direction is far more useful than a plain miss.</p>
+      <div class="opts">
+        <button class="made" data-outcome="make">Made it</button>
+        <button data-outcome="short">Short</button>
+        <button data-outcome="long">Long</button>
+        <button data-outcome="left">Left</button>
+        <button data-outcome="right">Right</button>
+        <button data-outcome="rim">Rimmed out</button>
+        <button class="skip" data-outcome="">Skip</button>
+      </div>
+    </div>
   </section>
 
   <aside class="side-col">
@@ -187,25 +200,18 @@ import { PoseLandmarker, FilesetResolver, DrawingUtils }
    embedded so the page runs from file:// (fetch is CORS-blocked there).
    tier1 = significantly differed between made and missed shots.
    ─────────────────────────────────────────────────────────────── */
+/* Free-throw values from Cabarkapa et al. 2022 (JFMK), 10 professionals.
+   The free throw is used as the single reference because it is the most
+   standardised shot in the literature: fixed distance, no defender, no
+   movement into the shot. The reference file also carries two- and
+   three-point values if a shot-type distinction is ever wanted again. */
 const REF = {
-  free_throw: {
-    elbow_height:   {t:0.701, sd:0.085}, release_angle:{t:60.8, sd:6.3},
-    hip_angle:      {t:143.9, sd:8.4},   knee_angle:   {t:121.5, sd:8.8},
-    elbow_angle:    {t:61.9, sd:13.7},   release_height:{t:1.307, sd:0.067},
-  },
-  two_point: {
-    elbow_height:   {t:0.71, sd:0.091, made:0.71, missed:0.66, p:"0.008"},
-    release_angle:  {t:58.9, sd:7.4},
-    hip_angle:      {t:141.1, sd:8.1},   knee_angle:   {t:116.7, sd:7.4},
-    elbow_angle:    {t:58.2, sd:16.6},   release_height:{t:1.378, sd:0.073},
-  },
-  three_point: {
-    elbow_height:   {t:0.66, sd:0.092, made:0.66, missed:0.61, p:"0.011"},
-    release_angle:  {t:56.9, sd:8.5,   made:53,   missed:48,   p:"0.002"},
-    hip_angle:      {t:135.5, sd:8.4,  made:133,  missed:129,  p:"0.037"},
-    knee_angle:     {t:112.5, sd:7.4}, elbow_angle:  {t:63.6, sd:21.6},
-    release_height: {t:1.377, sd:0.093},
-  },
+  elbow_height:  {t:0.701, sd:0.085},
+  release_angle: {t:60.8,  sd:6.3},
+  hip_angle:     {t:143.9, sd:8.4},
+  knee_angle:    {t:121.5, sd:8.8},
+  elbow_angle:   {t:61.9,  sd:13.7},
+  release_height:{t:1.307, sd:0.067},
 };
 
 const META = {
@@ -256,7 +262,8 @@ const cuesEl=document.getElementById("cues"), logEl=document.getElementById("log
 const hdrMode=document.getElementById("hdrMode"), hdrN=document.getElementById("hdrN");
 
 let landmarker=null, stream=null, running=false, lastT=-1, draw=null;
-let hand="right", shotType="free_throw";
+let hand="right";
+let pendingShot=null;
 let buffer=[], shots=[], lastShotT=-1e9, frozenUntil=0, frozenShot=null;
 const BUF_S=3.0, REFRACT_S=1.2;
 
@@ -324,7 +331,7 @@ function buildShot(ri){
   // still standing; at release they are airborne and their feet are not the floor.
   const g=prep.ground, st=prep.stature;
   return {
-    t: rel.t, shotType, hand,
+    t: rel.t, hand,
     knee_angle: prep.knee_angle, hip_angle: prep.hip_angle, elbow_angle: prep.elbow_angle,
     elbow_height: (g - prep.P.el.y)/st,
     release_angle: rel.release_angle,
@@ -337,7 +344,7 @@ function buildShot(ri){
 
 /* ── scoring ────────────────────────────────────────────────── */
 function grade(key,val){
-  const r=REF[shotType][key];
+  const r=REF[key];
   if(!r || !isFinite(val)) return {s:"na",z:NaN,r};
   const z=(val-r.t)/r.sd;
   return {s: Math.abs(z)<=1 ? "good" : Math.abs(z)<=2 ? "warn" : "bad", z, r};
@@ -390,12 +397,14 @@ function renderCues(src,isFrozen){
 }
 
 function renderLog(){
-  hdrN.textContent = `${shots.length} shot${shots.length===1?"":"s"}`;
+  const lab = shots.filter(s=>s.outcome).length;
+  hdrN.textContent = `${shots.length} shot${shots.length===1?"":"s"}${shots.length?` · ${lab} labelled`:""}`;
   if(!shots.length){ logEl.innerHTML=`<p class="empty">No shots recorded.</p>`; return; }
   logEl.innerHTML = shots.slice().reverse().map((s,i)=>{
     const n=shots.length-i, bad=ORDER.filter(k=>grade(k,s[k]).s==="bad").length;
-    return `<div><span>#${String(n).padStart(2,"0")} ${s.shotType.replace("_"," ")}</span>
-      <span>EH ${s.elbow_height.toFixed(3)} · RA ${s.release_angle.toFixed(0)}° · ${bad?bad+" off":"all in range"}</span></div>`;
+    const tag = s.outcome ? (s.outcome==="make"?"MADE":s.outcome.toUpperCase()) : "unlabelled";
+    return `<div><span>#${String(n).padStart(2,"0")} <span style="color:${s.outcome==="make"?"var(--good)":s.outcome?"var(--ink-dim)":"var(--ink-faint)"}">${tag}</span></span>
+      <span>EH ${s.elbow_height.toFixed(3)} · RA ${s.release_angle.toFixed(0)}° · ${bad?bad+" off":"in range"}</span></div>`;
   }).join("");
 }
 
@@ -491,7 +500,7 @@ function loop(){
 
       chipLive.textContent=`knee ${f.knee_angle.toFixed(0)}° · elbow ${f.elbow_angle.toFixed(0)}° · EH ${f.elbow_height.toFixed(2)}`;
       if(!frozen) statusEl.innerHTML = f.ok
-        ? `Tracking your <b>${hand}</b> side. Dots show your standing pose against the <b>${shotType.replace("_"," ")}</b> reference — shoot when ready.`
+        ? `Tracking your <b>${hand}</b> side. Dots score your standing pose against the published reference — shoot when ready.`
         : `<span class="alert">Some joints are not clearly visible.</span> Step back so your feet and head are both in frame.`;
 
       const ri=detectRelease();
@@ -502,7 +511,8 @@ function loop(){
         chipState.textContent=`shot ${shots.length}`; chipState.classList.add("fired");
         setTimeout(()=>chipState.classList.remove("fired"),1200);
         renderLog(); document.getElementById("btnExport").disabled=false;
-        statusEl.innerHTML=`<b>Shot ${shots.length} captured.</b> Showing that shot's measurements for five seconds.`;
+        askForLabel(shot);
+        statusEl.innerHTML=`<b>Shot ${shots.length} captured.</b> Measurements shown for five seconds &mdash; label it below.`;
       }
     }else{
       statusEl.innerHTML=`<span class="alert">No one detected.</span> Step into frame.`;
@@ -516,19 +526,29 @@ function loop(){
 document.getElementById("btnStart").onclick=start;
 document.getElementById("btnStop").onclick=stop;
 document.getElementById("selHand").onchange=e=>{hand=e.target.value;};
-document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{
-  document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed","false"));
-  b.setAttribute("aria-pressed","true"); shotType=b.dataset.shot;
-  renderTable(frozenShot&&performance.now()<frozenUntil?frozenShot:buffer.at(-1),false); renderLog();
+/* Labelling. One tap per shot is what makes the dataset trainable; an
+   unlabelled shot is useless to train_outcome_model.py. */
+const labelRow=document.getElementById("labelRow");
+function askForLabel(shot){
+  pendingShot=shot;
+  document.getElementById("labelN").textContent=shots.length;
+  labelRow.classList.add("on");
+}
+labelRow.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  if(pendingShot) pendingShot.outcome = b.dataset.outcome || null;
+  pendingShot=null; labelRow.classList.remove("on"); renderLog();
 });
 document.getElementById("btnClear").onclick=()=>{
-  shots=[]; frozenShot=null; frozenUntil=0; lastShotT=-1e9;
+  shots=[]; frozenShot=null; frozenUntil=0; lastShotT=-1e9; pendingShot=null;
+  document.getElementById("labelRow").classList.remove("on");
   renderLog(); document.getElementById("btnExport").disabled=true;
 };
 document.getElementById("btnExport").onclick=()=>{
   const blob=new Blob([JSON.stringify({
     exported:new Date().toISOString(), hand, reference:"shooting_reference.json v1.0.0",
-    note:"outcome is null — a single camera cannot see the ball. Label each shot make/short/long/left/right, then run train/train_outcome_model.py.",
+    reference_note:"Scored against free-throw values from Cabarkapa et al. 2022 (JFMK), 10 professionals.",
+    labelled: shots.filter(s=>s.outcome).length,
+    note:"outcome is labelled by the shooter; a single camera cannot see the ball. Feed this to train/train_outcome_model.py.",
     shots},null,2)],{type:"application/json"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob); a.download=`shots_${Date.now()}.json`; a.click();
