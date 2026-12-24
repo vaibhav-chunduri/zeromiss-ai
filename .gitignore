@@ -21,3 +21,7 @@ spl_*.json
 
 # personal reports and footage
 my_report.md
+labelset/
+my_shots.json
+labelled_shots.json
+clip_h264.mp4

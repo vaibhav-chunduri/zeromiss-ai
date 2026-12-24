@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shot Lab — label your shots</title>
+<style>
+  :root{
+    --paper:#15130f; --panel:#1b1814; --rule:#332e27;
+    --ink:#ece6da; --ink-dim:#958d7f; --ink-faint:#6b6358;
+    --good:#6a9c52; --warn:#c4902f; --bad:#bf4a3c; --accent:#c9a227;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 var(--sans)}
+  header{padding:22px 34px 16px;border-bottom:1px solid var(--rule);
+         display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+  h1{font-family:var(--serif);font-size:25px;font-weight:400;margin:0}
+  h1 em{font-style:italic;color:var(--accent)}
+  .sub{color:var(--ink-dim);font-size:13px;margin:5px 0 0;max-width:62ch}
+  .counter{font-family:var(--mono);font-size:12px;color:var(--ink-dim);text-align:right;line-height:1.8}
+  .counter b{color:var(--accent);font-size:20px}
+
+  main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:0;align-items:start}
+  @media(max-width:980px){main{grid-template-columns:1fr}}
+  .left{padding:22px 26px 30px 34px;border-right:1px solid var(--rule)}
+  .right{padding:22px 34px 30px 26px}
+
+  .viewer{position:relative;background:#000;border:1px solid var(--rule);
+          display:flex;align-items:center;justify-content:center;min-height:300px;max-height:58vh}
+  .viewer img{display:block;max-width:100%;max-height:58vh;height:auto;width:auto}
+  .mark{position:absolute;top:10px;left:10px;font-family:var(--mono);font-size:10.5px;
+        letter-spacing:.9px;text-transform:uppercase;background:rgba(10,9,7,.8);
+        border:1px solid var(--rule);padding:5px 10px;color:var(--ink-dim)}
+  .mark.rel{color:var(--accent);border-color:#5e4d14}
+
+  .scrub{display:flex;align-items:center;gap:10px;margin-top:12px}
+  .scrub input[type=range]{flex:1;accent-color:var(--accent)}
+  .scrub .t{font-family:var(--mono);font-size:11px;color:var(--ink-faint);min-width:62px}
+
+  .ask{margin-top:18px;font-size:15px}
+  .ask b{color:var(--accent)}
+  .opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  button{font:13px var(--sans);color:var(--ink);background:var(--panel);
+         border:1px solid var(--rule);padding:10px 15px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--ink-faint)}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button.made{border-color:var(--good);color:var(--good)}
+  button.skip{color:var(--ink-faint)}
+  button kbd{font-family:var(--mono);font-size:10px;color:var(--ink-faint);margin-left:7px}
+  .nav{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+
+  h2{font-family:var(--mono);font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;
+     color:var(--ink-faint);margin:0 0 11px;font-weight:500}
+  .block{margin-bottom:26px}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  td{padding:6px 0;border-top:1px solid var(--rule);font-size:12.5px}
+  td.v{text-align:right;font-family:var(--mono);font-size:12px;color:var(--ink-dim)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:4px}
+  .cell{aspect-ratio:1;border:1px solid var(--rule);display:flex;align-items:center;
+        justify-content:center;font-family:var(--mono);font-size:10px;color:var(--ink-faint);
+        cursor:pointer;background:var(--panel)}
+  .cell:hover{border-color:var(--ink-faint)}
+  .cell.cur{border-color:var(--accent);color:var(--accent)}
+  .cell.make{background:rgba(106,156,82,.22);color:#9ccb82;border-color:#3c5733}
+  .cell.miss{background:rgba(191,74,60,.18);color:#d98a80;border-color:#5a2c26}
+  .cell.skip{background:#241f19}
+
+  .bar{height:5px;background:var(--panel);border:1px solid var(--rule);margin-top:9px}
+  .bar div{height:100%;background:var(--accent);width:0}
+  .hint{color:var(--ink-faint);font-size:11.5px;margin-top:9px}
+  .done{border:1px solid var(--accent);background:#211c0d;padding:14px;margin-top:16px}
+  .done p{margin:0 0 9px}
+  code{font-family:var(--mono);font-size:11.5px;background:var(--panel);padding:1px 5px}
+  .err{color:var(--bad)}
+  footer{border-top:1px solid var(--rule);padding:16px 34px 34px;color:var(--ink-faint);font-size:11.5px}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Label your shots <em>&mdash;</em> did it go in?</h1>
+    <p class="sub">Each clip starts just before release and runs long enough for the ball to reach the rim.
+      Use the number keys; they are much faster than clicking. Miss <em>direction</em> is worth far more
+      than a plain miss, because a good shot misses all the time and direction is what carries the signal.</p>
+  </div>
+  <div class="counter"><b id="cDone">0</b> / <span id="cTotal">0</span> labelled<br /><span id="cMade">0 made</span></div>
+</header>
+
+<main>
+  <section class="left">
+    <div class="viewer">
+      <span class="mark" id="mark">&mdash;</span>
+      <img id="img" alt="shot playback" />
+    </div>
+
+    <div class="scrub">
+      <button id="btnPlay" title="Play / pause">Pause <kbd>P</kbd></button>
+      <input type="range" id="slider" min="0" max="0" value="0" />
+      <span class="t" id="tLabel">0 / 0</span>
+    </div>
+
+    <p class="ask">Shot <b id="shotNo">1</b> &mdash; where did it go?</p>
+    <div class="opts">
+      <button class="made" data-o="make">Made it <kbd>1</kbd></button>
+      <button data-o="short">Short <kbd>2</kbd></button>
+      <button data-o="long">Long <kbd>3</kbd></button>
+      <button data-o="left">Left <kbd>4</kbd></button>
+      <button data-o="right">Right <kbd>5</kbd></button>
+      <button data-o="rim">Rimmed out <kbd>6</kbd></button>
+      <button class="skip" data-o="">Can't tell <kbd>0</kbd></button>
+    </div>
+    <div class="nav">
+      <button id="btnPrev">&larr; Previous <kbd>&#8592;</kbd></button>
+      <button id="btnNext">Next &rarr; <kbd>&#8594;</kbd></button>
+      <button id="btnReplay">Replay <kbd>R</kbd></button>
+    </div>
+    <p class="hint" id="hint">Loading&hellip;</p>
+
+    <div class="done" id="done" style="display:none">
+      <p><b>All shots labelled.</b> Download the file, then run the comparison:</p>
+      <p><code>python src/compare_to_dataset.py labelled_shots.json --dataset spl_shots.json --out me.md</code></p>
+      <button id="btnDownload2">Download labelled_shots.json</button>
+    </div>
+  </section>
+
+  <aside class="right">
+    <div class="block">
+      <h2>Progress</h2>
+      <div class="bar"><div id="barFill"></div></div>
+      <div class="grid" id="grid" style="margin-top:10px"></div>
+      <p class="hint">Click any square to jump back to that shot.</p>
+    </div>
+
+    <div class="block">
+      <h2>This shot's measurements</h2>
+      <table id="meas"></table>
+    </div>
+
+    <div class="block">
+      <h2>Export</h2>
+      <button id="btnDownload">Download labelled_shots.json</button>
+      <p class="hint">Labels are kept in this tab only. Download before closing it.</p>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  Frames are extracted locally by <code>src/make_label_set.py</code>. Nothing is uploaded.
+  Labelling is what turns measurements into a dataset a model can learn from &mdash; an unlabelled
+  shot cannot be trained on.
+</footer>
+
+<script>
+const LABELS = {make:"Made", short:"Short", long:"Long", left:"Left", right:"Right", rim:"Rimmed out"};
+const MEAS_LABEL = {elbow_height:"Elbow height", release_angle:"Release angle",
+  hip_angle:"Hip angle", knee_angle:"Knee angle", elbow_angle:"Elbow angle",
+  release_height:"Release height"};
+
+let data = null, shots = [], cur = 0, imgs = [], k = 0, timer = null, playing = true;
+const $ = id => document.getElementById(id);
+
+async function boot(){
+  try{
+    const r = await fetch("labelset/shots.json?" + Date.now());
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    data = await r.json();
+  }catch(e){
+    $("hint").innerHTML = `<span class="err">Could not load <code>labelset/shots.json</code> (${e.message}).</span><br>
+      Build it first:<br><code>python src/analyze_clip.py yourclip.MOV --out my_shots.json</code><br>
+      <code>python src/make_label_set.py yourclip.MOV my_shots.json --out labelset</code><br>
+      Then serve this folder: <code>python3 -m http.server 8000</code>`;
+    return;
+  }
+  shots = data.shots.map(s => ({...s, outcome: s.outcome ?? null}));
+  $("cTotal").textContent = shots.length;
+  buildGrid();
+  show(0);
+}
+
+function buildGrid(){
+  $("grid").innerHTML = shots.map((s,i) =>
+    `<div class="cell" data-i="${i}">${i+1}</div>`).join("");
+  $("grid").querySelectorAll(".cell").forEach(c =>
+    c.onclick = () => show(+c.dataset.i));
+}
+
+function refreshGrid(){
+  const done = shots.filter(s => s.outcome !== null).length;
+  const made = shots.filter(s => s.outcome === "make").length;
+  $("cDone").textContent = done;
+  $("cMade").textContent = `${made} made`;
+  $("barFill").style.width = (100 * done / shots.length) + "%";
+  $("grid").querySelectorAll(".cell").forEach((c,i) => {
+    const o = shots[i].outcome;
+    c.className = "cell" + (i === cur ? " cur" : "")
+      + (o === "make" ? " make" : o === "" ? " skip" : o ? " miss" : "");
+  });
+  $("done").style.display = done === shots.length ? "block" : "none";
+}
+
+function show(i){
+  if(i < 0 || i >= shots.length) return;
+  cur = i; k = 0; playing = true;
+  const s = shots[i];
+  $("shotNo").textContent = i + 1;
+  $("slider").max = s.frames.length - 1;
+  imgs = s.frames.map(f => { const im = new Image(); im.src = "labelset/" + f; return im; });
+  $("meas").innerHTML = Object.entries(s.measurements || {}).map(([key,v]) =>
+    `<tr><td>${MEAS_LABEL[key] || key}</td><td class="v">${
+      typeof v === "number" ? (key.includes("height") ? v.toFixed(3) : v.toFixed(1)) : "--"}</td></tr>`).join("");
+  const o = s.outcome;
+  $("hint").innerHTML = o === null
+    ? `Release is marked in amber. Press <b>1</b> if it went in.`
+    : `Already labelled <b>${o === "" ? "can't tell" : (LABELS[o] || o)}</b> &mdash; press another key to change it.`;
+  refreshGrid();
+  startLoop();
+}
+
+function startLoop(){
+  clearInterval(timer);
+  const fps = (data && data.play_fps) || 10;
+  timer = setInterval(() => { if(playing) step(); }, 1000 / fps);
+  draw();
+}
+
+function step(){
+  k = (k + 1) % imgs.length;
+  draw();
+}
+
+function draw(){
+  if(!imgs.length) return;
+  $("img").src = imgs[k].src;
+  $("slider").value = k;
+  $("tLabel").textContent = `${k + 1} / ${imgs.length}`;
+  const rel = shots[cur].release_frame ?? 0;
+  const isRel = Math.abs(k - rel) <= 1;
+  $("mark").textContent = isRel ? "release" : `frame ${k + 1}`;
+  $("mark").className = "mark" + (isRel ? " rel" : "");
+}
+
+function label(o){
+  shots[cur].outcome = o;
+  refreshGrid();
+  const next = shots.findIndex((s,i) => i > cur && s.outcome === null);
+  if(next >= 0) show(next);
+  else if(shots.some(s => s.outcome === null)) show(shots.findIndex(s => s.outcome === null));
+  else { refreshGrid(); $("hint").innerHTML = "<b>Every shot is labelled.</b> Download below."; }
+}
+
+function download(){
+  const out = shots.map(s => ({
+    t_release: s.t_release,
+    ...s.measurements,
+    outcome: s.outcome === "" ? null : s.outcome,
+  }));
+  const blob = new Blob([JSON.stringify({
+    source_video: data.video,
+    labelled: out.filter(s => s.outcome).length,
+    total: out.length,
+    note: "Labelled by the shooter from frame sequences. outcome null = could not tell.",
+    shots: out,
+  }, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "labelled_shots.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+document.querySelectorAll(".opts button").forEach(b =>
+  b.onclick = () => label(b.dataset.o));
+$("btnPrev").onclick = () => show(cur - 1);
+$("btnNext").onclick = () => show(cur + 1);
+$("btnReplay").onclick = () => { k = 0; playing = true; $("btnPlay").textContent = "Pause"; draw(); };
+$("btnPlay").onclick = () => { playing = !playing; $("btnPlay").textContent = playing ? "Pause" : "Play"; };
+$("slider").oninput = e => { playing = false; $("btnPlay").textContent = "Play"; k = +e.target.value; draw(); };
+$("btnDownload").onclick = download;
+$("btnDownload2").onclick = download;
+
+addEventListener("keydown", e => {
+  if(e.metaKey || e.ctrlKey) return;
+  const map = {"1":"make","2":"short","3":"long","4":"left","5":"right","6":"rim","0":""};
+  if(e.key in map){ e.preventDefault(); label(map[e.key]); return; }
+  if(e.key === "ArrowLeft"){ e.preventDefault(); show(cur - 1); }
+  else if(e.key === "ArrowRight"){ e.preventDefault(); show(cur + 1); }
+  else if(e.key.toLowerCase() === "r"){ k = 0; playing = true; $("btnPlay").textContent = "Pause"; draw(); }
+  else if(e.key.toLowerCase() === "p" || e.key === " "){
+    e.preventDefault(); playing = !playing; $("btnPlay").textContent = playing ? "Pause" : "Play"; }
+});
+
+boot();
+</script>
+</body>
+</html>

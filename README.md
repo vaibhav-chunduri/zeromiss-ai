@@ -113,6 +113,8 @@ src/formlib.py                    Geometry, segmentation, scoring (mirrors index
 src/analyze_clip.py               Recorded video file → per-shot measurements
 src/spl_dataset.py                Loads the MLSE SPL open dataset into the same features
 src/compare_to_dataset.py         Your shots vs the 580, plus a personal model
+src/make_label_set.py             Cuts a clip into per-shot frame sequences
+label.html                        Replays each shot so you can label it
 train/train_outcome_model.py      The experiment: does form predict make/miss?
 tests/test_formlib.py             48 known-answer tests
 RESULTS.md                        The experiment and what it found
@@ -200,6 +202,25 @@ The only configuration pointing anywhere is within a single shooter (0.592, p = 
 significant). That is the argument for a tool that compares you to **yourself** rather than
 to a universal template, and it is consistent with the biomechanics literature's finding
 that optimal release conditions are individual.
+
+### Labelling a recorded clip
+
+The browser tool labels shots live, one tap each. For footage already recorded, `label.html`
+replays each detected shot so you can label it afterwards:
+
+```bash
+python src/analyze_clip.py yourclip.MOV --out my_shots.json
+python src/make_label_set.py yourclip.MOV my_shots.json --out labelset
+python3 -m http.server 8000      # then open http://localhost:8000/label.html
+```
+
+Each shot plays as a short loop starting just before release and running long enough for the
+ball to reach the rim. Number keys 1–6 label it and advance; `0` skips. Download
+`labelled_shots.json` when done.
+
+It uses extracted JPEG frames rather than the video itself, deliberately: iPhone `.MOV` is
+HEVC, which Safari plays and Chrome often will not, and transcoding needs tooling that may
+not be installed. Frames play everywhere and load instantly.
 
 ### Comparing your own shots against it
 
