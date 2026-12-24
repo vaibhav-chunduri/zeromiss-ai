@@ -2,11 +2,12 @@
 Geometry and shot segmentation. Mirrors the logic in index.html exactly, so the
 browser tool and the offline pipeline produce comparable numbers.
 
-STATUS: tested. 29 tests pass on Python 3.9.6 / mediapipe 1.5.0. See README.
-(/usr/bin/python3 was an Xcode stub), so none of this has ever executed. The
-geometry and segmentation rules it implements were unit-tested in JavaScript
-against known-answer cases and a synthetic shot -- see tests/test_formlib.py
-for the same cases ported to Python. Run those first.
+STATUS: tested. 29 tests pass (Python 3.9.6, mediapipe 1.5.0). Run them with
+    python -m pytest tests/ -v
+
+Note: no footage of a real person has been through this yet. Everything
+downstream of pose estimation is verified with mock landmarks and a synthetic
+shot, but the release detector's reliability on human motion is unproven.
 """
 from __future__ import annotations
 
