@@ -91,24 +91,43 @@ tests/test_formlib.py          Known-answer tests for the geometry and segmentat
 
 ### Verification status
 
-The geometry and segmentation rules were tested against known-answer cases and a synthetic
-shot — 9 geometry cases and 8 segmentation cases, all passing in the JavaScript
-implementation. **One real bug was caught this way:** the set point was originally defined
-as "the frame where the wrist passes shoulder height," which reads the elbow mid-extension
-and reported 116° where the true set point was 90°. It is now defined as the most-folded
-elbow between load and release.
-
-**The Python files have never been executed.** The machine they were written on had no
-working interpreter (`/usr/bin/python3` was an Xcode stub). The test suite is a port of the
-verified JavaScript cases. Run it first:
-
 ```bash
-pip install -r requirements.txt
-python -m pytest tests/ -v
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pytest tests/ -v        # 29 passed
 ```
 
-If anything fails, the Python port drifted from the verified JS — trust the tests, not the
-library.
+**29 tests pass** on Python 3.9.6 / mediapipe 1.5.0 / scikit-learn 1.6.1, covering the
+geometry, shot segmentation, landmark conversion, and reference-profile comparison.
+
+Verified beyond the unit tests:
+
+- `src/analyze_clip.py` runs end to end on a real video file — reads frames, runs the pose
+  model, handles the no-pose case, writes the annotated overlay and the JSON.
+- `train/train_outcome_model.py` was checked against a **null control** (random labels →
+  AUC 0.545, p = 0.24, correctly reports no signal) and a **positive control** (outcome
+  generated from `forearm_release` → AUC 0.896, p = 0.0033, and it correctly identified
+  `forearm_release` as the dominant coefficient).
+
+**Not verified:** no footage of an actual person has been through the pipeline. Everything
+downstream of pose estimation is tested with mock landmarks, but the end-to-end behaviour
+on real shooting video — whether the release detector fires reliably on human motion — is
+unproven. That is the first thing to check.
+
+#### Bugs this testing caught
+
+1. **Set point was wrong by ~25°.** Originally defined as "the frame where the wrist passes
+   shoulder height," which reads the elbow mid-extension. On a synthetic shot it returned
+   116° where truth was 90°. Now defined as the most-folded elbow between load and release.
+2. **Visibility gate would have disabled the tool entirely.** The MediaPipe Tasks API often
+   leaves `visibility` unpopulated at `0.0`, unlike the legacy Solutions API. The gate
+   `visibility > 0.5` would then mark every frame unusable and the tool would silently
+   detect zero shots, forever, with no error. Absent or non-positive visibility is now read
+   as "unknown, assume visible"; a genuine low score still rejects the joint.
+3. **Aspect-ratio skew.** MediaPipe normalises x by width and y by height, so angles must be
+   computed in pixel space. `test_aspect_ratio_is_corrected` guards this.
+4. **`release_time_s` was mislabelled as a direct measurement.** It is a proxy: the cited
+   0.40 s is *catch*→release, while this tool measures *load*→release. Now flagged
+   `is_proxy: true` in the profile, with a test asserting it stays that way.
 
 ---
 

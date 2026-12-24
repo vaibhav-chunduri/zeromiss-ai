@@ -249,7 +249,14 @@ function forearmElevation(elbow, wrist) {
 
 /* MediaPipe returns x normalised by width and y by height. Angles are only
  * valid in a square pixel space, so convert before any trigonometry. */
-function toPixels(lm, w, h) { return { x: lm.x * w, y: lm.y * h, v: lm.visibility ?? 1 }; }
+function toPixels(lm, w, h) {
+  // The Tasks API often leaves visibility unpopulated (undefined or 0). Treating
+  // that as "invisible" would mark every frame unusable and silently detect zero
+  // shots, so absent or non-positive is read as "unknown, assume visible".
+  let v = lm.visibility;
+  if (v === undefined || v === null || v <= 0) v = 1;
+  return { x: lm.x * w, y: lm.y * h, v };
+}
 
 function extract(landmarks, w, h) {
   const s = hand, o = s === "right" ? "left" : "right";

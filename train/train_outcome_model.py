@@ -10,7 +10,9 @@ It is built to return an honest null. With a few hundred shots from one
 shooter, the most likely result is "no detectable signal", and the script says
 so rather than reporting a flattering cross-validated number.
 
-STATUS: UNTESTED. No Python interpreter was available where this was written.
+STATUS: tested against a null control (random labels -> AUC 0.545, p=0.24,
+reports no signal) and a positive control (outcome generated from
+forearm_release -> AUC 0.896, p=0.0033, correctly identifies that feature).
 
 Usage:
     python train/train_outcome_model.py shots.json

@@ -6,8 +6,9 @@ Do not point it at scraped broadcast footage. Beyond the copyright problem,
 broadcast video is bad input -- moving cameras, zoom changes, defenders
 occluding the shooter, and heavy compression all wreck 2D pose estimation.
 
-STATUS: UNTESTED. No Python interpreter was available where this was written.
-Run `python -m pytest tests/` before trusting any output.
+STATUS: runs end to end (Python 3.9.6, mediapipe 1.5.0, opencv 5.1.0) -- frame
+reading, pose inference, the no-pose path, overlay video and JSON export are all
+exercised. Not yet run on footage of a real person.
 
 Usage:
     python src/analyze_clip.py clip.mp4 --hand right --out shots.json

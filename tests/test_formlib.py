@@ -150,3 +150,158 @@ def test_invisible_joints_are_skipped():
     for f in frames:
         f.ok = False
     assert find_releases(frames) == []
+
+
+# --------------------------------------------------------------------------
+# landmark -> Frame conversion (the path analyze_clip.py depends on)
+# --------------------------------------------------------------------------
+
+class _LM:
+    """Stand-in for a MediaPipe NormalizedLandmark."""
+    def __init__(self, x, y, visibility=1.0):
+        self.x, self.y, self.visibility = x, y, visibility
+
+
+def _pose(overrides=None):
+    """33 landmarks, normalised coords, a plausible upright standing pose."""
+    lms = [_LM(0.5, 0.5) for _ in range(33)]
+    lms[0] = _LM(0.50, 0.10)    # nose
+    lms[12] = _LM(0.50, 0.25)   # right shoulder
+    lms[14] = _LM(0.50, 0.45)   # right elbow
+    lms[16] = _LM(0.50, 0.65)   # right wrist  (arm hanging straight down)
+    lms[24] = _LM(0.50, 0.55)   # right hip
+    lms[26] = _LM(0.50, 0.75)   # right knee
+    lms[28] = _LM(0.50, 0.95)   # right ankle
+    lms[11] = _LM(0.50, 0.25)   # left shoulder
+    lms[23] = _LM(0.50, 0.55)   # left hip
+    for i, lm in (overrides or {}).items():
+        lms[i] = lm
+    return lms
+
+
+def test_frame_from_landmarks_straight_limbs():
+    from formlib import frame_from_landmarks
+    f = frame_from_landmarks(_pose(), t=0.0, width=1920, height=1080, hand="right")
+    assert f.ok
+    assert abs(f.elbow - 180) < 0.5
+    assert abs(f.knee - 180) < 0.5
+
+
+def test_aspect_ratio_is_corrected():
+    """A 90-degree elbow must read 90 regardless of frame aspect ratio.
+
+    MediaPipe normalises x by width and y by height, so failing to convert to
+    pixels before the trigonometry skews every angle. This is the regression
+    guard for that.
+    """
+    from formlib import frame_from_landmarks
+    # elbow at (0.5,0.45); wrist displaced purely horizontally by the SAME
+    # number of pixels as the shoulder is displaced vertically, on a 16:9 frame.
+    w, h = 1920, 1080
+    dy_px = (0.45 - 0.25) * h           # shoulder above elbow, in pixels
+    dx_norm = dy_px / w                 # same pixel distance, as an x fraction
+    lms = _pose({16: _LM(0.5 + dx_norm, 0.45)})
+    f = frame_from_landmarks(lms, t=0.0, width=w, height=h, hand="right")
+    assert abs(f.elbow - 90) < 0.5, f"aspect ratio not corrected: got {f.elbow}"
+
+
+def test_low_visibility_marks_frame_unusable():
+    from formlib import frame_from_landmarks
+    lms = _pose({16: _LM(0.5, 0.65, visibility=0.2)})   # wrist occluded
+    f = frame_from_landmarks(lms, t=0.0, width=1920, height=1080, hand="right")
+    assert not f.ok
+
+
+def test_left_handed_reads_left_side():
+    from formlib import frame_from_landmarks
+    # bend ONLY the left arm; right-hand mode must not see it
+    lms = _pose({13: _LM(0.50, 0.45), 15: _LM(0.62, 0.45)})
+    right = frame_from_landmarks(lms, 0.0, 1920, 1080, hand="right")
+    left = frame_from_landmarks(lms, 0.0, 1920, 1080, hand="left")
+    assert abs(right.elbow - 180) < 0.5
+    assert left.elbow < 150
+
+
+def test_scale_normalisation_is_distance_invariant():
+    """The same pose filmed at two apparent sizes must give the same
+    scale-normalised wrist height."""
+    from formlib import frame_from_landmarks
+    near = _pose()
+    far = _pose({
+        0: _LM(0.50, 0.30), 12: _LM(0.50, 0.3750), 14: _LM(0.50, 0.4750),
+        16: _LM(0.50, 0.5750), 24: _LM(0.50, 0.5250), 26: _LM(0.50, 0.6250),
+        28: _LM(0.50, 0.7250), 11: _LM(0.50, 0.3750), 23: _LM(0.50, 0.5250),
+    })
+    a = frame_from_landmarks(near, 0.0, 1920, 1080, hand="right")
+    b = frame_from_landmarks(far, 0.0, 1920, 1080, hand="right")
+    assert abs(a.wrist_above_shoulder - b.wrist_above_shoulder) < 0.02
+
+
+# --------------------------------------------------------------------------
+# reference profile
+# --------------------------------------------------------------------------
+
+def test_profile_loads_and_every_target_is_well_formed():
+    from formlib import load_profile
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..")
+    p = load_profile(os.path.join(root, "reference", "curry_profile.json"))
+    assert p["targets"]
+    for key, t in p["targets"].items():
+        for field in ("value", "tolerance", "confidence", "is_proxy", "note"):
+            assert field in t, f"{key} missing {field}"
+        assert t["tolerance"] > 0, f"{key} has non-positive tolerance"
+
+
+def test_deviation_status_bands():
+    from formlib import Shot, deviations, load_profile
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..")
+    p = load_profile(os.path.join(root, "reference", "curry_profile.json"))
+    # knee reference is 135 +/- 15
+    assert deviations(Shot(1., 90., 165., 135., .40, 52., .3), p)["knee_load"]["status"] == "good"
+    assert deviations(Shot(1., 90., 165., 155., .40, 52., .3), p)["knee_load"]["status"] == "warn"
+    assert deviations(Shot(1., 90., 165., 180., .40, 52., .3), p)["knee_load"]["status"] == "bad"
+
+
+def test_nan_measurement_is_na_not_a_crash():
+    from formlib import Shot, deviations, load_profile
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..")
+    p = load_profile(os.path.join(root, "reference", "curry_profile.json"))
+    d = deviations(Shot(1., float("nan"), 165., 135., .40, 52., .3), p)
+    assert d["elbow_set_point"]["status"] == "na"
+
+
+def test_release_time_is_flagged_as_a_proxy():
+    """Curry's cited 0.40 s is catch->release; we measure load->release."""
+    from formlib import load_profile
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..")
+    p = load_profile(os.path.join(root, "reference", "curry_profile.json"))
+    assert p["targets"]["release_time_s"]["is_proxy"] is True
+
+
+def test_unpopulated_visibility_does_not_kill_every_frame():
+    """Regression: the MediaPipe Tasks API often returns visibility=0.0 or None.
+
+    If that were read as "invisible", every frame would be unusable and the tool
+    would silently detect zero shots forever.
+    """
+    from formlib import frame_from_landmarks
+    zeros = _pose()
+    for lm in zeros:
+        lm.visibility = 0.0
+    assert frame_from_landmarks(zeros, 0.0, 1920, 1080, hand="right").ok
+
+    class _Bare:
+        def __init__(self, x, y): self.x, self.y = x, y
+    bare = [_Bare(lm.x, lm.y) for lm in _pose()]
+    assert frame_from_landmarks(bare, 0.0, 1920, 1080, hand="right").ok
+
+
+def test_genuine_low_visibility_still_rejects():
+    """But a real positive score below threshold must still mark the frame bad."""
+    from formlib import frame_from_landmarks
+    lms = _pose({16: _LM(0.5, 0.65, visibility=0.2)})
+    assert not frame_from_landmarks(lms, 0.0, 1920, 1080, hand="right").ok

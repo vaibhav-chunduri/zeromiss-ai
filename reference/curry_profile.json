@@ -48,9 +48,9 @@
       "value": 0.40,
       "tolerance": 0.08,
       "confidence": "secondary_reported",
-      "is_proxy": false,
+      "is_proxy": true,
       "source_id": "espn_sport_science",
-      "note": "Catch-to-release. Widely repeated; originating methodology never disclosed. Reported NBA baseline varies by source from 0.54 to ~0.60 s, which is itself a sign the figures are not rigorous."
+      "note": "PROXY. The cited 0.40 s is CATCH-to-release; this tool measures LOAD-to-release (deepest knee flexion to release), because a single camera cannot see the ball arrive. These are different quantities and the comparison is not like-for-like. Widely repeated; originating methodology never disclosed. Reported NBA baseline varies by source from 0.54 to ~0.60 s, which is itself a sign the figures are not rigorous."
     },
 
     "forearm_angle_at_release_deg": {
