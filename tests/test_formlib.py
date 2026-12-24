@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from formlib import (  # noqa: E402
     angle_at, elevation, Frame, Shot, find_releases, analyze_shot,
     frame_from_landmarks, load_profile, deviations, ranked_cues,
-    NOSE_FRACTION_OF_STATURE,
+    standing_reference, NOSE_FRACTION_OF_STATURE,
 )
 
 TOL = 0.01
@@ -116,19 +116,21 @@ def test_stature_estimate_matches_nose_fraction():
     h = 1080
     f = frame_from_landmarks(_pose(), 0.0, 1920, h, "right")
     expected = ((0.95 - 0.10) * h) / NOSE_FRACTION_OF_STATURE
-    assert abs(f.stature - expected) < 0.5
+    assert abs(f.stature_raw - expected) < 0.5
 
 
-def test_elbow_height_is_a_ratio_of_stature():
+def test_standing_frame_reports_a_usable_reference():
     h = 1080
     f = frame_from_landmarks(_pose(), 0.0, 1920, h, "right")
-    expected = ((0.95 - 0.45) * h) / f.stature
-    assert abs(f.elbow_height - expected) < 1e-6
-    assert 0.3 < f.elbow_height < 0.9      # sane range for a standing human
+    assert f.feet_in_frame and f.nose_in_frame
+    ratio = (f.ground_raw - f.elbow_y) / f.stature_raw
+    assert 0.3 < ratio < 0.9               # sane elbow height for a standing human
 
 
 def test_height_ratios_are_scale_invariant():
     """Same pose filmed larger or smaller must give the same ratios."""
+    def ratio(f):
+        return (f.ground_raw - f.elbow_y) / f.stature_raw
     near = frame_from_landmarks(_pose(), 0.0, 1920, 1080, "right")
     far = frame_from_landmarks(_pose({
         0: _LM(0.50, 0.30), 11: _LM(0.50, 0.375), 12: _LM(0.50, 0.375),
@@ -138,13 +140,24 @@ def test_height_ratios_are_scale_invariant():
         25: _LM(0.50, 0.625), 26: _LM(0.50, 0.625),
         27: _LM(0.50, 0.725), 28: _LM(0.50, 0.725),
     }), 0.0, 1920, 1080, "right")
-    assert abs(near.elbow_height - far.elbow_height) < 0.02
+    assert abs(ratio(near) - ratio(far)) < 0.02
+
+
+def test_out_of_frame_legs_give_nan_not_a_guess():
+    """MediaPipe extrapolates landmarks past the frame edge. Those are guesses
+    and must not be reported as knee angles."""
+    f = frame_from_landmarks(_pose({25: _LM(0.50, 1.40), 26: _LM(0.50, 1.40),
+                                    27: _LM(0.50, 1.80), 28: _LM(0.50, 1.80)}),
+                             0.0, 1920, 1080, "right")
+    assert math.isnan(f.knee_angle)
+    assert not f.feet_in_frame
+    assert not math.isnan(f.elbow_angle)          # the arm is still measurable
 
 
 def test_ground_uses_the_lower_foot():
     """One foot lifted must not move the floor upward."""
     f = frame_from_landmarks(_pose({27: _LM(0.50, 0.80)}), 0.0, 1920, 1080, "right")
-    assert abs(f.ground - 0.95 * 1080) < 0.5
+    assert abs(f.ground_raw - 0.95 * 1080) < 0.5
 
 
 def test_unpopulated_visibility_does_not_kill_every_frame():
@@ -180,31 +193,59 @@ def _lerp(a, b, u):
     return a + (b - a) * max(0.0, min(1.0, u))
 
 
+# Synthetic shooter: ground at y=900, standing height 600 px.
+STAND_GROUND = 900.0
+STAND_STATURE = 600.0
+STAND_NOSE = STAND_GROUND - NOSE_FRACTION_OF_STATURE * STAND_STATURE
+CROUCH_DROP = 80.0                     # head drops this far at the bottom of the dip
+
+# Elbow and wrist placed so the correct answers are the professional means.
+PREP_ELBOW_Y = STAND_GROUND - 0.701 * STAND_STATURE     # elbow height 0.701
+REL_WRIST_Y = STAND_GROUND - 1.307 * STAND_STATURE      # release height 1.307
+
+
 def _synthetic_frame(t):
-    """Dip 0.00-0.40s (deepest knee at 0.40), rise and extend to release at 0.80."""
-    if t < 0.40:
-        u = t / 0.40
-        knee, hip, elbow = _lerp(175, 116, u), _lerp(170, 141, u), _lerp(150, 58, u)
-        won, eh, rel_a = _lerp(-0.90, -0.70, u), _lerp(0.85, 0.68, u), _lerp(-40, -20, u)
-    elif t < 0.80:
-        u = (t - 0.40) / 0.40
-        knee, hip, elbow = _lerp(116, 175, u), _lerp(141, 172, u), _lerp(58, 168, u)
-        won, eh, rel_a = _lerp(-0.70, 0.30, u), _lerp(0.68, 1.05, u), _lerp(-20, 59, u)
-    else:
-        u = (t - 0.80) / 0.50
-        knee, hip, elbow = 175, 172, _lerp(168, 150, u)
-        won, eh, rel_a = _lerp(0.30, -0.40, u), _lerp(1.05, 0.9, u), _lerp(59, 30, u)
-    return Frame(t=t, ok=True, knee_angle=knee, hip_angle=hip, elbow_angle=elbow,
-                 shoulder=80.0, elbow_height=eh, release_height=1.38,
-                 release_angle=rel_a, wrist_over_nose=won,
-                 ground=1000.0, stature=800.0,
-                 elbow_y=1000.0 - eh * 800.0, wrist_y=1000.0 - 1.38 * 800.0)
+    """Stand 0.00-0.50, dip to 0.90, release at 1.30, follow through.
+
+    The head drops during the dip, which is the whole point: a stature measured
+    at the bottom would be too small and would inflate every height ratio.
+    """
+    if t < 0.50:                                           # standing, arms down
+        knee, hip, elbow, rel_a = 175.0, 172.0, 160.0, -70.0
+        won, nose_y = -0.80, STAND_NOSE
+        elbow_y, wrist_y = STAND_GROUND - 0.63 * STAND_STATURE, STAND_GROUND - 0.52 * STAND_STATURE
+    elif t < 0.90:                                         # dip
+        u = (t - 0.50) / 0.40
+        knee, hip, elbow = _lerp(175, 121.5, u), _lerp(172, 143.9, u), _lerp(160, 61.9, u)
+        won, nose_y = _lerp(-0.80, -0.70, u), _lerp(STAND_NOSE, STAND_NOSE + CROUCH_DROP, u)
+        elbow_y = _lerp(STAND_GROUND - 0.63 * STAND_STATURE, PREP_ELBOW_Y, u)
+        wrist_y, rel_a = _lerp(STAND_GROUND - 0.52 * STAND_STATURE, 520.0, u), _lerp(-70, -20, u)
+    elif t < 1.30:                                         # rise to release
+        u = (t - 0.90) / 0.40
+        knee, hip, elbow = _lerp(121.5, 175, u), _lerp(143.9, 172, u), _lerp(61.9, 168, u)
+        won, nose_y = _lerp(-0.70, 0.30, u), _lerp(STAND_NOSE + CROUCH_DROP, STAND_NOSE, u)
+        elbow_y, wrist_y = _lerp(PREP_ELBOW_Y, 300.0, u), _lerp(520.0, REL_WRIST_Y, u)
+        rel_a = _lerp(-20, 60.8, u)
+    else:                                                  # follow through
+        u = (t - 1.30) / 0.50
+        knee, hip, elbow, nose_y = 175.0, 172.0, _lerp(168, 150, u), STAND_NOSE
+        won, elbow_y = _lerp(0.30, -0.40, u), 300.0
+        wrist_y, rel_a = _lerp(REL_WRIST_Y, 400.0, u), _lerp(60.8, 30.0, u)
+
+    return Frame(
+        t=t, ok=True, knee_angle=knee, hip_angle=hip, elbow_angle=elbow, shoulder=80.0,
+        release_angle=rel_a, wrist_over_nose=won,
+        elbow_y=elbow_y, wrist_y=wrist_y, nose_y=nose_y,
+        ground_raw=STAND_GROUND,
+        stature_raw=(STAND_GROUND - nose_y) / NOSE_FRACTION_OF_STATURE,
+        feet_in_frame=True, nose_in_frame=True, legs_in_frame=True,
+    )
 
 
-def _frames(n_shots=1, fps=60, gap=2.0):
+def _frames(n_shots=1, fps=60, gap=3.0):
     out = []
     for k in range(n_shots):
-        for i in range(91):
+        for i in range(109):
             f = _synthetic_frame(i / fps)
             f.t = k * gap + i / fps
             out.append(f)
@@ -221,29 +262,51 @@ def test_refractory_prevents_double_fire():
 
 def test_release_lands_at_the_apex():
     fr = _frames(1)
-    assert abs(fr[find_releases(fr)[0]].t - 0.80) < 0.06
+    assert abs(fr[find_releases(fr)[0]].t - 1.30) < 0.06
 
 
 def test_preparatory_frame_is_deepest_knee_flexion():
     fr = _frames(1)
     shot = analyze_shot(fr, find_releases(fr)[0])
-    assert abs(shot.knee_angle - 116) < 1.0
-    assert abs(shot.hip_angle - 141) < 1.5
-    assert abs(shot.elbow_angle - 58) < 1.5
+    assert abs(shot.knee_angle - 121.5) < 1.0
+    assert abs(shot.hip_angle - 143.9) < 1.5
+    assert abs(shot.elbow_angle - 61.9) < 1.5
 
 
-def test_elbow_height_taken_from_preparatory_not_release():
-    """Regression: elbow height is a preparatory-phase variable. Reading it at
-    release would report ~1.05 instead of ~0.68 and invert the feedback."""
+def test_standing_reference_is_taken_while_upright():
+    ref = standing_reference(_frames(1))
+    assert ref is not None
+    assert abs(ref.ground - STAND_GROUND) < 0.5
+    assert abs(ref.stature - STAND_STATURE) < 1.0
+
+
+def test_crouch_does_not_corrupt_the_height_reference():
+    """THE regression this module exists for.
+
+    An earlier version took stature from the preparatory frame -- the bottom of
+    the dip, where the head is low. That under-measures height and inflates
+    every height ratio. Here the correct elbow height is 0.701; reading stature
+    at the bottom of the dip would give roughly 0.80.
+    """
     fr = _frames(1)
     shot = analyze_shot(fr, find_releases(fr)[0])
-    assert abs(shot.elbow_height - 0.68) < 0.02
+    assert abs(shot.elbow_height - 0.701) < 0.01, shot.elbow_height
+
+    crouched = (STAND_GROUND - (STAND_NOSE + CROUCH_DROP)) / NOSE_FRACTION_OF_STATURE
+    buggy = (STAND_GROUND - PREP_ELBOW_Y) / crouched
+    assert buggy - shot.elbow_height > 0.05, "synthetic data does not exercise the bug"
+
+
+def test_release_height_uses_the_standing_reference():
+    fr = _frames(1)
+    shot = analyze_shot(fr, find_releases(fr)[0])
+    assert abs(shot.release_height - 1.307) < 0.01
 
 
 def test_release_angle_taken_at_release():
     fr = _frames(1)
     shot = analyze_shot(fr, find_releases(fr)[0])
-    assert abs(shot.release_angle - 59) < 2.0
+    assert abs(shot.release_angle - 60.8) < 2.0
 
 
 def test_load_to_release_duration():
@@ -251,11 +314,30 @@ def test_load_to_release_duration():
     assert abs(analyze_shot(fr, find_releases(fr)[0]).load_to_release - 0.40) < 0.03
 
 
+def test_no_standing_reference_gives_nan_heights_not_wrong_ones():
+    """Feet never visible: report nothing rather than a fabricated number."""
+    fr = _frames(1)
+    for f in fr:
+        f.feet_in_frame = False
+    assert standing_reference(fr) is None
+    shot = analyze_shot(fr, find_releases(fr)[0])
+    assert math.isnan(shot.elbow_height)
+    assert math.isnan(shot.release_height)
+    assert abs(shot.release_angle - 60.8) < 2.0      # arm metrics still fine
+
+
+def test_standing_reference_ignores_crouched_and_mid_shot_frames():
+    fr = [f for f in _frames(1) if 0.55 < f.t < 1.25]   # dip and rise only
+    assert standing_reference(fr) is None
+
+
 def test_dribbling_is_not_a_shot():
     fr = [Frame(t=i / 60, ok=True, knee_angle=170, hip_angle=170, elbow_angle=120,
-                shoulder=40, elbow_height=0.6, release_height=0.7, release_angle=5,
-                wrist_over_nose=-0.8, ground=1000., stature=800.,
-                elbow_y=520., wrist_y=440.) for i in range(120)]
+                shoulder=40, release_angle=5, wrist_over_nose=-0.8,
+                elbow_y=520.0, wrist_y=440.0, nose_y=STAND_NOSE,
+                ground_raw=STAND_GROUND, stature_raw=STAND_STATURE,
+                feet_in_frame=True, nose_in_frame=True, legs_in_frame=True)
+          for i in range(120)]
     assert find_releases(fr) == []
 
 

@@ -43,6 +43,8 @@
         background:rgba(10,9,7,.82);border:1px solid var(--rule);padding:5px 10px;color:var(--ink-dim)}
   .chip.tl{top:11px;left:11px}
   .chip.tr{top:11px;right:11px}
+  .chip.bl{bottom:11px;left:11px}
+  .chip.okcal{color:var(--good);border-color:#3c5733}
   .chip.live{color:var(--good);border-color:#3c5733}
   .chip.fired{color:var(--accent);border-color:#5e4d14}
 
@@ -81,6 +83,7 @@
   .dot.good{background:var(--good)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
   .t1{color:var(--accent);font-family:var(--mono);font-size:9px;letter-spacing:.6px;margin-left:6px;vertical-align:1px}
   .muted{color:var(--ink-faint)}
+  .miss{color:var(--ink-faint);font-size:10.5px;font-style:italic;font-family:var(--sans)}
 
   ol.cues{list-style:none;margin:0;padding:0;counter-reset:c}
   ol.cues li{padding:11px 0 11px 15px;border-left:2px solid var(--rule);margin-bottom:9px;font-size:13.5px}
@@ -126,6 +129,7 @@
     <div class="stage">
       <span class="chip tl" id="chipState">camera off</span>
       <span class="chip tr" id="chipLive">&mdash;</span>
+      <span class="chip bl" id="chipCal">stand upright, feet in frame</span>
       <video id="video" playsinline muted></video>
       <canvas id="canvas" width="1280" height="720"></canvas>
     </div>
@@ -137,13 +141,16 @@
         <option value="right" selected>Right&#8209;handed</option>
         <option value="left">Left&#8209;handed</option>
       </select>
+      <button id="btnRecal">Reset height ref</button>
       <button id="btnClear">Clear log</button>
       <button id="btnExport" disabled>Export</button>
     </div>
 
     <p class="status" id="status">
       Stand <b>side&#8209;on</b> to the camera with your shooting shoulder nearest the lens.
-      Whole body in frame, feet included. The dots turn green when a joint is inside the reference range.
+      Whole body in frame, <b>head and feet both visible</b>. Stand upright for a moment first &mdash; that
+      fixes the floor and your height, which elbow height is measured against. Dots turn green when a joint
+      is inside the published range.
     </p>
 
     <div class="label-row" id="labelRow">
@@ -282,7 +289,40 @@ function px(lms,i,w,h){
   // Tasks API often leaves visibility unset (undefined or 0); treat that as
   // "unknown, assume visible" or every frame would be discarded silently.
   let v=l.visibility; if(v===undefined||v===null||v<=0) v=1;
-  return {x:l.x*w, y:l.y*h, v};
+  // MediaPipe still emits coordinates for landmarks outside the picture, by
+  // extrapolation. Those are guesses, so anything past the frame edge counts
+  // as not observed rather than being quietly used as data.
+  const inFrame = l.x>=-0.02 && l.x<=1.02 && l.y>=-0.02 && l.y<=1.02;
+  return {x:l.x*w, y:l.y*h, v, inFrame};
+}
+
+/* Standing reference for the floor and the shooter's height.
+
+   Elbow height and release height are defined in the source papers against the
+   FLOOR and the shooter's STANDING HEIGHT. Neither may be read from the frame
+   being measured:
+
+     - at the deepest point of the dip the head is LOW, so a height measured
+       there is too small, which inflates every ratio computed from it;
+     - at release the shooter is airborne, so their feet are not on the floor.
+
+   Both are therefore sampled only while the shooter stands upright with feet
+   and head in view, and refreshed continuously so the reference follows any
+   shift in where they stand. */
+let cal=null;
+function updateStandingReference(f){
+  const P=f.P;
+  if(!(P.anL.inFrame || P.anR.inFrame)) return;   // need the floor
+  if(!P.nose.inFrame) return;                     // need the full height
+  if(!(f.knee_angle>170)) return;                 // clearly straight, not an early dip
+  if(!(f.wristOverNose<-0.4)) return;             // arms down, not mid-shot
+  const ground=Math.max(P.anL.y,P.anR.y);
+  const stature=(ground-P.nose.y)/NOSE_FRACTION_OF_STATURE;
+  if(!(stature>60)) return;
+  // Keep the TALLEST sample. During a dip the head drops much further than the
+  // feet, so the largest apparent height is the genuinely upright one; that
+  // frame also has the feet on the floor, unlike an airborne one.
+  if(!cal || stature>cal.stature) cal={ground, stature, t:f.t};
 }
 
 function measure(lms,w,h,t){
@@ -291,20 +331,29 @@ function measure(lms,w,h,t){
             wr:px(lms,LM.wr[s],w,h), hip:px(lms,LM.hip[s],w,h), kn:px(lms,LM.kn[s],w,h),
             an:px(lms,LM.an[s],w,h), anL:px(lms,LM.an.left,w,h), anR:px(lms,LM.an.right,w,h) };
 
-  const ground  = Math.max(P.anL.y, P.anR.y);                       // lowest foot = floor
-  const stature = Math.max(1,(ground - P.nose.y) / NOSE_FRACTION_OF_STATURE);
-  const torso   = Math.hypot(P.sh.x-P.hip.x, P.sh.y-P.hip.y) || 1;
+  const torso = Math.hypot(P.sh.x-P.hip.x, P.sh.y-P.hip.y) || 1;
+  const NA = NaN;
+
+  // An angle is reported only when every joint forming it is inside the frame.
+  const armSeen  = P.sh.inFrame && P.el.inFrame && P.wr.inFrame;
+  const hipSeen  = P.sh.inFrame && P.hip.inFrame && P.kn.inFrame;
+  const kneeSeen = P.hip.inFrame && P.kn.inFrame && P.an.inFrame;
+
+  // Height ratios come from the stored calibration, never from the live frame:
+  // during the dip the shoulders drop but the floor does not move.
+  const g = cal?.ground, st = cal?.stature;
 
   return {
-    t, P, ground, stature,
-    ok: Math.min(P.sh.v,P.el.v,P.wr.v,P.hip.v,P.kn.v) > 0.5,
-    knee_angle : angleAt(P.kn, P.hip, P.an),
-    hip_angle  : angleAt(P.hip, P.sh, P.kn),
-    elbow_angle: angleAt(P.el, P.sh, P.wr),
-    shoulder   : angleAt(P.sh, P.el, P.hip),
-    elbow_height  : (ground - P.el.y)/stature,
-    release_height: (ground - P.wr.y)/stature,
-    release_angle : elevation(P.sh, P.wr),       // whole extended limb vs horizontal
+    t, P, torso,
+    ok: Math.min(P.sh.v,P.el.v,P.wr.v) > 0.5 && armSeen,
+    seen: {arm:armSeen, hip:hipSeen, knee:kneeSeen, feet:(P.anL.inFrame||P.anR.inFrame)},
+    knee_angle : kneeSeen ? angleAt(P.kn, P.hip, P.an) : NA,
+    hip_angle  : hipSeen  ? angleAt(P.hip, P.sh, P.kn) : NA,
+    elbow_angle: armSeen  ? angleAt(P.el, P.sh, P.wr)  : NA,
+    shoulder   : (P.sh.inFrame&&P.el.inFrame&&P.hip.inFrame) ? angleAt(P.sh, P.el, P.hip) : NA,
+    elbow_height  : cal ? (g - P.el.y)/st : NA,
+    release_height: cal ? (g - P.wr.y)/st : NA,
+    release_angle : armSeen ? elevation(P.sh, P.wr) : NA,   // extended limb vs horizontal
     wristOverNose : (P.nose.y - P.wr.y)/torso,
   };
 }
@@ -327,15 +376,16 @@ function buildShot(ri){
   for(let i=ri;i>=0;i--){ const f=buffer[i]; if(!f.ok) continue;
     if(rel.t-f.t>2.5) break; if(f.knee_angle<minKnee){minKnee=f.knee_angle; li=i;} }
   const prep=buffer[li];
-  // ground and stature are taken from the preparatory frame, when the shooter is
-  // still standing; at release they are airborne and their feet are not the floor.
-  const g=prep.ground, st=prep.stature;
+  // Height ratios use the stored calibration. Reading the floor from the live
+  // frame would be wrong twice: the shoulders drop during the dip, and at
+  // release the shooter is airborne so their feet are not on the ground.
+  const g=cal?.ground, st=cal?.stature;
   return {
-    t: rel.t, hand,
+    t: rel.t, hand, calibrated: !!cal,
     knee_angle: prep.knee_angle, hip_angle: prep.hip_angle, elbow_angle: prep.elbow_angle,
-    elbow_height: (g - prep.P.el.y)/st,
+    elbow_height: cal ? (g - prep.P.el.y)/st : NaN,
     release_angle: rel.release_angle,
-    release_height: (g - rel.P.wr.y)/st,
+    release_height: cal ? (g - rel.P.wr.y)/st : NaN,
     shoulder: prep.shoulder,
     load_to_release: rel.t - prep.t,
     outcome: null,
@@ -370,9 +420,13 @@ function renderTable(src,isFrozen){
   tblBody.innerHTML = ORDER.map(k=>{
     const m=META[k], v=src?.[k], {s,r}=grade(k,v);
     const f=x=>isFinite(x)?x.toFixed(m.dp):"—";
+    const why = isFinite(v) ? "" :
+      (k==="elbow_height"||k==="release_height") ? '<span class="miss">needs height ref</span>'
+      : k==="knee_angle" ? '<span class="miss">legs out of frame</span>'
+      : k==="hip_angle"  ? '<span class="miss">hips out of frame</span>' : "";
     return `<tr>
       <td><span class="dot ${s}"></span>${m.label}${m.tier1?'<span class="t1">PREDICTS OUTCOME</span>':""}</td>
-      <td class="v">${f(v)}${m.unit}</td>
+      <td class="v">${why || f(v)+m.unit}</td>
       <td class="v muted">${f(r?.t)}${m.unit}</td>
       <td class="v muted">±${f(r?.sd)}</td></tr>`;
   }).join("") + `<tr><td class="muted"><span class="dot"></span>Shoulder angle</td>
@@ -491,6 +545,7 @@ function loop(){
       const lms=res.landmarks[0];
       draw.drawConnectors(lms,PoseLandmarker.POSE_CONNECTIONS,{color:"rgba(236,230,218,.55)",lineWidth:2});
       const f=measure(lms,canvas.width,canvas.height,now/1000);
+      updateStandingReference(f);
       buffer.push(f); while(buffer.length && f.t-buffer[0].t>BUF_S) buffer.shift();
 
       const frozen = now<frozenUntil && frozenShot;
@@ -498,10 +553,17 @@ function loop(){
       renderTable(frozen?frozenShot:f, !!frozen);
       renderCues (frozen?frozenShot:f, !!frozen);
 
+      const chipCal=document.getElementById("chipCal");
+      chipCal.textContent = cal ? "height reference set" : "stand upright, feet in frame";
+      chipCal.classList.toggle("okcal", !!cal);
       chipLive.textContent=`knee ${f.knee_angle.toFixed(0)}° · elbow ${f.elbow_angle.toFixed(0)}° · EH ${f.elbow_height.toFixed(2)}`;
-      if(!frozen) statusEl.innerHTML = f.ok
-        ? `Tracking your <b>${hand}</b> side. Dots score your standing pose against the published reference — shoot when ready.`
-        : `<span class="alert">Some joints are not clearly visible.</span> Step back so your feet and head are both in frame.`;
+      if(!frozen) statusEl.innerHTML = !f.ok
+        ? `<span class="alert">Shooting arm not clearly in frame.</span> Your shoulder, elbow and wrist all need to be visible.`
+        : cal
+        ? `Tracking your <b>${hand}</b> side. Height reference set — shoot when ready.` +
+          (f.seen.knee ? "" : ` <span class="alert">Knee angle paused</span> while your legs are out of frame.`)
+        : `<span class="alert">Stand upright with your whole body in frame</span> — head and feet both visible — for a moment. ` +
+          `That fixes the floor and your height, which elbow height is measured against.`;
 
       const ri=detectRelease();
       if(ri>=0){
@@ -538,6 +600,11 @@ labelRow.querySelectorAll("button").forEach(b=>b.onclick=()=>{
   if(pendingShot) pendingShot.outcome = b.dataset.outcome || null;
   pendingShot=null; labelRow.classList.remove("on"); renderLog();
 });
+document.getElementById("btnRecal").onclick=()=>{
+  cal=null;
+  const c=document.getElementById("chipCal");
+  c.textContent="no height reference"; c.classList.remove("okcal");
+};
 document.getElementById("btnClear").onclick=()=>{
   shots=[]; frozenShot=null; frozenUntil=0; lastShotT=-1e9; pendingShot=null;
   document.getElementById("labelRow").classList.remove("on");

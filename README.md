@@ -21,8 +21,9 @@ python3 -m http.server 8000
 
 Then open **http://localhost:8000** and click *Start camera*.
 
-Stand side-on with your shooting shoulder nearest the lens, whole body in frame including
-your feet, and shoot.
+Stand side-on with your shooting shoulder nearest the lens, **whole body in frame — head and
+feet both visible**. Stand upright for a moment before your first shot: that fixes the floor
+and your standing height, which elbow height is measured against. Then shoot.
 
 After each shot a bar appears asking where the ball went — **Made / Short / Long / Left /
 Right / Rimmed out**. One tap. Those labels are the entire dataset for the model below; an
@@ -111,14 +112,14 @@ PROVENANCE.md                     Where every number came from and why to distru
 src/formlib.py                    Geometry, segmentation, scoring (mirrors index.html)
 src/analyze_clip.py               Recorded video file → per-shot measurements
 train/train_outcome_model.py      The experiment: does form predict make/miss?
-tests/test_formlib.py             38 known-answer tests
+tests/test_formlib.py             43 known-answer tests
 ```
 
 ## Verification
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest tests/ -v        # 38 passed
+.venv/bin/python -m pytest tests/ -v        # 43 passed
 ```
 
 Tested on Python 3.9.6 / mediapipe 1.5.0 / scikit-learn 1.6.1.
@@ -135,16 +136,24 @@ thresholds are untuned guesses.
 
 ### Bugs the testing caught
 
-1. **Visibility gate would have disabled the tool entirely.** MediaPipe's Tasks API often
+1. **Standing height was being measured mid-crouch.** Elbow height is defined against the
+   floor and the shooter's standing height. Both were read from the preparatory frame — the
+   bottom of the dip, where the head is low. That under-measures height and therefore
+   *inflates* every height ratio, including elbow height, the strongest predictor in the
+   study. On the synthetic shot it reported 0.80 where the truth was 0.701, over a full
+   standard deviation of error. The floor and height are now sampled only from frames where
+   the shooter stands upright with head and feet visible, and the *tallest* such frame is
+   used, since apparent height shrinks as soon as a dip begins.
+2. **Visibility gate would have disabled the tool entirely.** MediaPipe's Tasks API often
    leaves `visibility` unpopulated at `0.0`, unlike the legacy Solutions API. A
    `visibility > 0.5` gate then marks every frame unusable, so the tool detects zero shots
    forever and reports no error. Absent or non-positive visibility now reads as "unknown,
    assume visible".
-2. **Set point was wrong by ~25°** in an earlier design — defined as "wrist passes shoulder
+3. **Set point was wrong by ~25°** in an earlier design — defined as "wrist passes shoulder
    height", which reads the elbow mid-extension.
-3. **Aspect-ratio skew.** MediaPipe normalises x by width and y by height, so angles must be
+4. **Aspect-ratio skew.** MediaPipe normalises x by width and y by height, so angles must be
    computed in pixel space. `test_aspect_ratio_is_corrected` guards it.
-4. **Camera silently unavailable on `file://`.** Now detected up front with the fix shown
+5. **Camera silently unavailable on `file://`.** Now detected up front with the fix shown
    in the UI instead of a null-reference error.
 
 ---

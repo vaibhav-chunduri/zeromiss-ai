@@ -76,14 +76,58 @@ class Frame:
     hip_angle: float
     elbow_angle: float
     shoulder: float
-    elbow_height: float
-    release_height: float
     release_angle: float
     wrist_over_nose: float
-    ground: float
-    stature: float
     elbow_y: float
     wrist_y: float
+    nose_y: float
+    ground_raw: float          # lowest foot in THIS frame; only the floor while standing
+    stature_raw: float         # only valid when stood upright
+    feet_in_frame: bool
+    nose_in_frame: bool
+    legs_in_frame: bool
+
+
+@dataclass
+class StandingReference:
+    """The floor and the shooter's standing height, in pixels.
+
+    Neither may be read from the frame being measured. At the deepest point of
+    the dip the head is low, so a height taken there is too small and inflates
+    every ratio computed from it. At release the shooter is airborne, so their
+    feet are not on the floor. Both are sampled only from upright frames.
+    """
+    ground: float
+    stature: float
+    t: float
+
+
+def standing_reference(frames, upright_knee_deg=170.0):
+    """Floor and standing height, taken from the frame where the shooter stands
+    TALLEST among qualifying frames.
+
+    Taking the maximum is what makes this robust. During the dip the head drops
+    much further than the feet, so apparent height shrinks; the largest
+    apparent height is therefore the genuinely upright one. That frame also has
+    the feet on the floor, unlike an airborne one. Taking merely the latest
+    qualifying frame would accept the start of a dip, where the knee is still
+    nearly straight but the head has already begun to drop.
+
+    Returns None when nothing qualifies, rather than guessing.
+    """
+    best = None
+    for f in frames:
+        if not (f.feet_in_frame and f.nose_in_frame):
+            continue
+        if not math.isfinite(f.stature_raw) or f.stature_raw <= 60:
+            continue
+        if math.isfinite(f.knee_angle) and f.knee_angle < upright_knee_deg:
+            continue
+        if f.wrist_over_nose > -0.4:           # arms raised: mid-shot
+            continue
+        if best is None or f.stature_raw > best.stature:
+            best = StandingReference(ground=f.ground_raw, stature=f.stature_raw, t=f.t)
+    return best
 
 
 def frame_from_landmarks(landmarks, t, width, height, hand="right"):
@@ -93,6 +137,11 @@ def frame_from_landmarks(landmarks, t, width, height, hand="right"):
     pixels before any trigonometry; otherwise aspect ratio skews every angle.
     """
     s = hand
+
+    def in_frame(lm):
+        # MediaPipe extrapolates landmarks outside the picture. Those are
+        # guesses, so anything past the edge counts as not observed.
+        return -0.02 <= lm.x <= 1.02 and -0.02 <= lm.y <= 1.02
 
     def px(i):
         lm = landmarks[i]
@@ -106,6 +155,11 @@ def frame_from_landmarks(landmarks, t, width, height, hand="right"):
         return (lm.x * width, lm.y * height, vis)
 
     nose_x, nose_y, _ = px(NOSE)
+    feet_seen = in_frame(landmarks[ANKLE["left"]]) or in_frame(landmarks[ANKLE["right"]])
+    nose_seen = in_frame(landmarks[NOSE])
+    arm_seen = all(in_frame(landmarks[i]) for i in (SHOULDER[s], ELBOW[s], WRIST[s]))
+    legs_seen = all(in_frame(landmarks[i]) for i in (HIP[s], KNEE[s], ANKLE[s]))
+    hips_seen = all(in_frame(landmarks[i]) for i in (SHOULDER[s], HIP[s], KNEE[s]))
     sh_x, sh_y, sh_v = px(SHOULDER[s])
     el_x, el_y, el_v = px(ELBOW[s])
     wr_x, wr_y, wr_v = px(WRIST[s])
@@ -119,23 +173,26 @@ def frame_from_landmarks(landmarks, t, width, height, hand="right"):
     stature = max(1.0, (ground - nose_y) / NOSE_FRACTION_OF_STATURE)
     torso = math.hypot(sh_x - hp_x, sh_y - hp_y) or 1.0
 
+    nan = float("nan")
     return Frame(
         t=t,
-        ok=min(sh_v, el_v, wr_v, hp_v, kn_v) > MIN_VISIBILITY,
-        knee_angle=angle_at(kn_x, kn_y, hp_x, hp_y, an_x, an_y),
-        hip_angle=angle_at(hp_x, hp_y, sh_x, sh_y, kn_x, kn_y),
-        elbow_angle=angle_at(el_x, el_y, sh_x, sh_y, wr_x, wr_y),
-        shoulder=angle_at(sh_x, sh_y, el_x, el_y, hp_x, hp_y),
-        elbow_height=(ground - el_y) / stature,
-        release_height=(ground - wr_y) / stature,
+        ok=min(sh_v, el_v, wr_v) > MIN_VISIBILITY and arm_seen,
+        knee_angle=angle_at(kn_x, kn_y, hp_x, hp_y, an_x, an_y) if legs_seen else nan,
+        hip_angle=angle_at(hp_x, hp_y, sh_x, sh_y, kn_x, kn_y) if hips_seen else nan,
+        elbow_angle=angle_at(el_x, el_y, sh_x, sh_y, wr_x, wr_y) if arm_seen else nan,
+        shoulder=angle_at(sh_x, sh_y, el_x, el_y, hp_x, hp_y) if hips_seen else nan,
         # The papers define release angle on the fully extended limb, so this
         # uses shoulder->wrist rather than the forearm alone.
-        release_angle=elevation(sh_x, sh_y, wr_x, wr_y),
+        release_angle=elevation(sh_x, sh_y, wr_x, wr_y) if arm_seen else nan,
         wrist_over_nose=(nose_y - wr_y) / torso,
-        ground=ground,
-        stature=stature,
         elbow_y=el_y,
         wrist_y=wr_y,
+        nose_y=nose_y,
+        ground_raw=ground,
+        stature_raw=stature,
+        feet_in_frame=feet_seen,
+        nose_in_frame=nose_seen,
+        legs_in_frame=legs_seen,
     )
 
 
@@ -179,7 +236,7 @@ def find_releases(frames):
     return out
 
 
-def analyze_shot(frames, release_idx, shot_type="free_throw", hand="right"):
+def analyze_shot(frames, release_idx, shot_type="free_throw", hand="right", ref=None):
     """Preparatory frame = deepest knee flexion, matching the papers' definition
     of 'the initial concentric motion while the shooter was still on the ground'."""
     rel = frames[release_idx]
@@ -195,27 +252,33 @@ def analyze_shot(frames, release_idx, shot_type="free_throw", hand="right"):
             min_knee, prep_idx = f.knee_angle, i
     prep = frames[prep_idx]
 
-    # Ground and stature come from the preparatory frame, while the shooter is
-    # still standing. At release they are airborne and their feet are not the floor.
-    ground, stature = prep.ground, prep.stature
+    # Heights come from the standing reference, never from these frames: the
+    # preparatory frame is the bottom of the dip (head low -> stature too small
+    # -> ratios inflated) and at release the shooter is off the ground.
+    if ref is None:
+        ref = standing_reference(frames[:release_idx + 1])
+    nan = float("nan")
+    ground = ref.ground if ref else nan
+    stature = ref.stature if ref else nan
 
     return Shot(
         t_release=rel.t,
         shot_type=shot_type,
         hand=hand,
-        elbow_height=(ground - prep.elbow_y) / stature,
+        elbow_height=(ground - prep.elbow_y) / stature if ref else nan,
         release_angle=rel.release_angle,
         hip_angle=prep.hip_angle,
         knee_angle=prep.knee_angle,
         elbow_angle=prep.elbow_angle,
-        release_height=(ground - rel.wrist_y) / stature,
+        release_height=(ground - rel.wrist_y) / stature if ref else nan,
         shoulder=prep.shoulder,
         load_to_release=rel.t - prep.t,
     )
 
 
 def segment(frames, shot_type="free_throw", hand="right"):
-    return [analyze_shot(frames, i, shot_type, hand) for i in find_releases(frames)]
+    ref = standing_reference(frames)
+    return [analyze_shot(frames, i, shot_type, hand, ref) for i in find_releases(frames)]
 
 
 # --------------------------------------------------------------------------
