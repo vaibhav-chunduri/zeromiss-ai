@@ -112,6 +112,7 @@ PROVENANCE.md                     Where every number came from and why to distru
 src/formlib.py                    Geometry, segmentation, scoring (mirrors index.html)
 src/analyze_clip.py               Recorded video file → per-shot measurements
 src/spl_dataset.py                Loads the MLSE SPL open dataset into the same features
+src/compare_to_dataset.py         Your shots vs the 580, plus a personal model
 train/train_outcome_model.py      The experiment: does form predict make/miss?
 tests/test_formlib.py             43 known-answer tests
 RESULTS.md                        The experiment and what it found
@@ -185,7 +186,25 @@ significant). That is the argument for a tool that compares you to **yourself** 
 to a universal template, and it is consistent with the biomechanics literature's finding
 that optimal release conditions are individual.
 
-To run it on your own shots:
+### Comparing your own shots against it
+
+Once you have exported shots from the tool:
+
+```bash
+# one-off: build the reference dataset
+git clone --depth 1 https://github.com/mlsedigital/SPL-Open-Data.git
+python src/spl_dataset.py SPL-Open-Data/basketball/freethrow/data --out spl_shots.json
+
+# then, for each export
+python src/compare_to_dataset.py ~/Downloads/shots_*.json --dataset spl_shots.json --out me.md
+```
+
+It reports where you sit against all 580 shots and the professional means, how repeatable
+you are next to each of the five shooters, and — once you have 40+ labelled shots — whether
+*your* form predicts *your* makes. Below that threshold it declines to fit a model and says
+why, rather than producing a number that cannot mean anything.
+
+To run the raw experiment on your own shots:
 
 ```bash
 .venv/bin/python train/train_outcome_model.py shots.json
