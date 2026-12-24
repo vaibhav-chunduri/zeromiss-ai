@@ -1,201 +1,205 @@
-# Shooting Form Analyzer
+# Shot Lab
 
-Point a camera at yourself, shoot, and get your joint angles measured frame by frame and
-compared against a reference profile built from published figures on Stephen Curry's shot.
+Measures basketball shooting mechanics from a single side-on camera and scores them against
+values published in peer-reviewed biomechanics research. Joints turn green, amber or red in
+real time, and the panel tells you which thing to fix first.
 
-Runs entirely in the browser. No install, no server, no upload — the video never leaves
-your machine.
-
-```
-open index.html
-```
-
-That's the whole setup. Stand side-on to the camera, shooting shoulder nearest the lens,
-whole body in frame, and shoot.
+Runs entirely in your browser. No upload, no server, no account — the video never leaves the
+machine.
 
 ---
 
-## What this actually does, stated honestly
+## Run it
 
-It measures five things per shot and reports how far each sits from a reference value:
+Browsers only allow camera access over `https` or `localhost`, so opening the file directly
+will not work. Two commands:
 
-| Metric | How it is found |
-|---|---|
-| Elbow angle at set point | Most-folded elbow between load and release |
-| Elbow angle at release | Elbow angle at the apex of the hand path |
-| Knee angle at deepest load | Minimum knee angle in the 2.5 s before release |
-| Load → release time | Deepest knee flexion to release |
-| Forearm angle at release | Elbow→wrist vector against horizontal |
+```bash
+cd shot-lab
+python3 -m http.server 8000
+```
 
-**What it does not do, and cannot:**
+Then open **http://localhost:8000** and click *Start camera*.
 
-- **It cannot see the ball.** There is no make/miss detection, no arc measurement, no
-  entry angle. "Forearm angle at release" is a *proxy* for launch angle and is not the
-  same quantity.
-- **It cannot tell you whether a shot was good.** Being within tolerance of the reference
-  profile means you match a set of published numbers. It does not mean the shot goes in.
-  Nothing in this repo validates that matching Curry improves anyone's shooting, because
-  no such evidence exists.
-- **It is 2D.** One camera cannot see shoulder rotation, hand position on the ball, or
-  anything out of the camera plane. Turn 20° away from side-on and the angles degrade.
-- **It is not coaching advice and not medical advice.**
+Stand side-on with your shooting shoulder nearest the lens, whole body in frame including
+your feet, and shoot.
 
-## The uncomfortable finding at the centre of this project
+---
 
-The project's premise is "match Curry's form." Delivering that requires knowing what
-Curry's form *is*, numerically. It turns out nobody has rigorously published it.
+## What it measures, and which measurements actually matter
 
-- The famous **0.4-second release** traces to a 2014 ESPN *Sport Science* television
-  segment. No methodology, no frame rate, no definition of catch or release, no error bars.
-  Sources repeating it cannot even agree on the NBA baseline (0.54 s vs ~0.60 s).
-- The **50–55° release angle** is cited to sources ("Highnessfsk 2013", "Science 2011")
-  that do not resolve to locatable papers. A separate tool quotes 45–48° as the NBA norm,
-  contradicting it.
-- The one academic case study reports a **90° elbow "at release"** — mechanically
-  implausible, since the arm is extending into release. This repo reinterprets it as the
-  set point, which may be wrong — and a **"45° knee angle"** that is ambiguous between 45°
-  of flexion and a 45° included angle. **That is a 90-degree unresolved ambiguity in a
-  core reference value.**
-- The elbow-at-release target of 165° **was not measured by anyone.** It is a mechanical
-  guess, labelled as such in the profile.
+Six variables, taken from two studies that used **the same method this tool uses** — a single
+2D camera placed side-on.
 
-Every number and its confidence level is in [`PROVENANCE.md`](PROVENANCE.md).
+| Variable | When | Predicts whether the shot goes in? |
+|---|---|---|
+| **Elbow height** | deepest dip | **Yes** — p = 0.008 (2pt), p = 0.011 (3pt) |
+| **Release angle** | release | **Yes** — p = 0.002 (3pt) |
+| **Hip angle** | deepest dip | **Yes** — p = 0.037 (3pt) |
+| Knee angle | deepest dip | No — p = 0.57 |
+| Elbow angle | deepest dip | No — p = 0.60 |
+| Release height | release | Not tested |
 
-There is also published evidence cutting against the premise itself:
+That table is the point of the project.
 
-1. A 2021 study of 12 skilled shooters measured release-angle variability of 1.2–1.3° and
-   found **no relationship to performance**.
-2. Multiple studies conclude optimal release conditions are **shooter-specific**, depending
-   on release height and distance. A 6'7" player copying a 6'2" player's set point has no
-   evidentiary support.
-3. A 2023 markerless motion-capture study found proficient shooters moved with *lower*
-   angular velocities — a smoothness finding, not a joint-angle-template finding.
+A study of **580 shot attempts** compared the mechanics of made shots against missed ones.
+The variables coaches spend the most time on — *knee bend*, *elbow angle* — showed **no
+significant difference between makes and misses.** How high the elbow sat at the start of the
+shot did, and it was the strongest discriminator measured.
 
-**This is the most interesting thing in the repo.** If you present this project, lead with
-it. "I tried to build a Curry-matching tool and discovered the reference data doesn't
-rigorously exist" is a better conversation with a researcher than any accuracy number.
+So the tool separates the two. Outcome-linked variables are flagged `PREDICTS OUTCOME` and
+are always listed first in the feedback. The others are shown in grey: matching them makes
+you resemble a professional in that measurement, which is not the same as making the shot.
+
+A second finding worth knowing: the professionals in these studies shoot with an elbow angle
+near **60°**, not the 90° that is universally coached.
+
+## Scoring
+
+Green / amber / red are not arbitrary thresholds. Each variable is scored as a z-score against
+the published standard deviation for professional players:
+
+- **green** — within 1 SD of the reference (where roughly two thirds of measured players sit)
+- **amber** — 1 to 2 SD away
+- **red** — more than 2 SD away
+
+Targets change with shot type, because the reference data does: professionals dip to 121.5°
+at the free-throw line and 112.5° behind the arc.
+
+---
+
+## The other finding: the Curry reference data doesn't exist
+
+The project started as "match Stephen Curry's form." That turned out to be unbuildable on
+honest ground, and the investigation is kept in [`PROVENANCE.md`](PROVENANCE.md) because the
+negative result is worth more than the feature would have been.
+
+- The famous **0.4-second release** traces to a 2014 ESPN *Sport Science* television segment.
+  No methodology, no frame rate, no definition of "catch" or "release", no error bars. Sources
+  repeating it cannot agree on the NBA baseline they compare against.
+- The **50–55° release angle** cites sources that do not resolve to any locatable paper.
+- The one academic case study reports a **90° elbow "at release"** — mechanically impossible,
+  since the arm is extending into release — and a knee figure written ambiguously enough to
+  mean either of two values 90° apart.
+- One value in the original profile **had never been measured by anyone.** It was a guess, and
+  it was labelled as a guess in the file.
+
+Published evidence also argues against the premise: a 2021 study found release-angle
+variability of 1.2–1.3° in skilled shooters with **no relationship to performance**, and
+multiple papers conclude optimal release conditions are shooter-specific. Copying one
+player's geometry has no evidentiary support.
+
+`reference/curry_profile.json` is kept in the repo as the record of that dead end.
+`reference/shooting_reference.json` is what the tool actually uses.
 
 ---
 
 ## Repo layout
 
 ```
-index.html                     The tool. Open it. Needs nothing installed.
-reference/curry_profile.json   Reference values, each tagged with its source and confidence
-PROVENANCE.md                  Where every number came from, and why to distrust it
-src/formlib.py                 Geometry + shot segmentation (mirrors index.html)
-src/analyze_clip.py            Recorded video file -> per-shot measurements
-train/train_outcome_model.py   The experiment: does form predict outcome?
-tests/test_formlib.py          Known-answer tests for the geometry and segmentation
+index.html                        The tool. Serve on localhost, open, shoot.
+reference/shooting_reference.json Reference values; every number tagged with source + tier
+reference/curry_profile.json      The abandoned Curry profile, kept as a record
+PROVENANCE.md                     Where every number came from and why to distrust it
+src/formlib.py                    Geometry, segmentation, scoring (mirrors index.html)
+src/analyze_clip.py               Recorded video file → per-shot measurements
+train/train_outcome_model.py      The experiment: does form predict make/miss?
+tests/test_formlib.py             38 known-answer tests
 ```
 
-### Verification status
+## Verification
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest tests/ -v        # 29 passed
+.venv/bin/python -m pytest tests/ -v        # 38 passed
 ```
 
-**29 tests pass** on Python 3.9.6 / mediapipe 1.5.0 / scikit-learn 1.6.1, covering the
-geometry, shot segmentation, landmark conversion, and reference-profile comparison.
+Tested on Python 3.9.6 / mediapipe 1.5.0 / scikit-learn 1.6.1.
 
-Verified beyond the unit tests:
+Beyond unit tests: `analyze_clip.py` runs end to end on a real video file, and
+`train_outcome_model.py` was checked against a **null control** (random labels → AUC 0.52,
+p = 0.38, correctly reports no signal) and a **positive control** (outcome generated from
+elbow height → correctly recovers `elbow_height` as the dominant coefficient at +1.73).
 
-- `src/analyze_clip.py` runs end to end on a real video file — reads frames, runs the pose
-  model, handles the no-pose case, writes the annotated overlay and the JSON.
-- `train/train_outcome_model.py` was checked against a **null control** (random labels →
-  AUC 0.545, p = 0.24, correctly reports no signal) and a **positive control** (outcome
-  generated from `forearm_release` → AUC 0.896, p = 0.0033, and it correctly identified
-  `forearm_release` as the dominant coefficient).
+**Not verified: no footage of a real person shooting has been through this pipeline.**
+Everything downstream of pose estimation is tested with mock landmarks and a synthetic shot,
+but whether the release detector fires reliably on human motion is unproven, and its
+thresholds are untuned guesses.
 
-**Not verified:** no footage of an actual person has been through the pipeline. Everything
-downstream of pose estimation is tested with mock landmarks, but the end-to-end behaviour
-on real shooting video — whether the release detector fires reliably on human motion — is
-unproven. That is the first thing to check.
+### Bugs the testing caught
 
-#### Bugs this testing caught
-
-1. **Set point was wrong by ~25°.** Originally defined as "the frame where the wrist passes
-   shoulder height," which reads the elbow mid-extension. On a synthetic shot it returned
-   116° where truth was 90°. Now defined as the most-folded elbow between load and release.
-2. **Visibility gate would have disabled the tool entirely.** The MediaPipe Tasks API often
-   leaves `visibility` unpopulated at `0.0`, unlike the legacy Solutions API. The gate
-   `visibility > 0.5` would then mark every frame unusable and the tool would silently
-   detect zero shots, forever, with no error. Absent or non-positive visibility is now read
-   as "unknown, assume visible"; a genuine low score still rejects the joint.
+1. **Visibility gate would have disabled the tool entirely.** MediaPipe's Tasks API often
+   leaves `visibility` unpopulated at `0.0`, unlike the legacy Solutions API. A
+   `visibility > 0.5` gate then marks every frame unusable, so the tool detects zero shots
+   forever and reports no error. Absent or non-positive visibility now reads as "unknown,
+   assume visible".
+2. **Set point was wrong by ~25°** in an earlier design — defined as "wrist passes shoulder
+   height", which reads the elbow mid-extension.
 3. **Aspect-ratio skew.** MediaPipe normalises x by width and y by height, so angles must be
-   computed in pixel space. `test_aspect_ratio_is_corrected` guards this.
-4. **`release_time_s` was mislabelled as a direct measurement.** It is a proxy: the cited
-   0.40 s is *catch*→release, while this tool measures *load*→release. Now flagged
-   `is_proxy: true` in the profile, with a test asserting it stays that way.
+   computed in pixel space. `test_aspect_ratio_is_corrected` guards it.
+4. **Camera silently unavailable on `file://`.** Now detected up front with the fix shown
+   in the UI instead of a null-reference error.
 
 ---
 
-## Processing recorded video
-
-```bash
-mkdir -p models
-curl -L -o models/pose_landmarker_full.task \
-  https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
-
-python src/analyze_clip.py yourclip.mp4 --hand right --out shots.json --overlay annotated.mp4
-```
-
-Use footage you recorded yourself. Do not point this at scraped broadcast footage: beyond
-the copyright problem, broadcast video is the worst possible input for 2D pose — moving
-cameras, zoom changes, defenders occluding the shooter, and compression artifacts.
-
-Shoot at **60 fps or higher**. At 30 fps the release frame is localised to ±33 ms, which is
-8% of the entire 0.4 s reference window.
-
 ## The experiment
 
-The tool compares you to a profile. Nothing validates that the profile matters. That is
-what `train/train_outcome_model.py` is for:
+The tool tells you how far you are from a reference. It does not prove the reference matters
+*for you*. That is what `train/train_outcome_model.py` is for.
 
 ```bash
-python train/train_outcome_model.py shots.json
+.venv/bin/python train/train_outcome_model.py shots.json
 ```
 
-Export shots from the browser tool, label each `outcome` by hand
-(`make` / `short` / `long` / `left` / `right`), then run it. It fits a majority-class
-baseline, logistic regression, and gradient boosting under stratified cross-validation,
-then runs a 1,000-shuffle permutation test.
+Export your shots from the tool, label each `outcome` by hand (`make` / `short` / `long` /
+`left` / `right`), then run it. It fits a majority-class baseline, logistic regression and
+gradient boosting under stratified cross-validation, then runs a 1,000-shuffle permutation
+test.
 
-It is written to return an honest null. Below n=100 it prints an underpowered warning
-before any result, and if p > 0.05 it says so plainly rather than hunting for a flattering
-slice. **A well-measured null is a real result here** — and given the individualization
-literature, it is the likely one.
+It is written to return an honest null. Below n = 100 it prints an underpowered warning
+before any result, and if p > 0.05 it says so plainly. **A well-measured null is a real
+result**, and given the individualization literature it is a likely one.
 
-Label miss *direction*, not just make/miss. Binary outcome is extremely noisy — a
-mechanically fine shot misses all the time — whereas "my misses are short" is both more
-informative statistically and more actionable.
+Label miss *direction*, not just make/miss — binary outcome is very noisy, and "my misses are
+short" is both more informative and more actionable.
 
-## What would make this real research
+## Limits
 
-The tool as it stands is a measurement instrument. To make it a study:
-
-1. **Measure Curry's release yourself.** Frame-count a sample of his attempts at a known
-   frame rate with a stated release criterion, and publish the methodology. Nobody appears
-   to have done this. It is small, tractable, and would replace the weakest part of this
-   repo with a real number.
-2. **Resolve the 90° knee ambiguity** by obtaining the full text of the case study.
-3. **Collect 300+ labelled shots** across several shooters and test whether deviation from
-   the reference profile predicts outcome at all.
-4. **Test the camera-angle sensitivity** — film the same shots from two angles and quantify
-   how much the measurements move. This is the main threat to every number the tool prints.
-5. **Test cross-subject transfer.** If a model trained on four shooters fails on a fifth,
-   that is direct evidence against universal form templates, and the most interesting
-   result available from this setup.
-
-## Privacy and consent
-
-Everything runs locally; there is no upload path. If you record anyone else, get their
-consent, and keep footage out of git — `data/`, `*.mp4`, and `*.mov` are already ignored.
+- **The angle convention is inferred, not quoted.** Neither source paper states whether its
+  angles are included angles (180° = straight) or flexion. "Internal angle" conventionally
+  means included, but if that reading is wrong, every elbow and knee comparison inverts.
+  Resolving this with the authors is the single highest-value fix available.
+- **The instrument is worse than the reference instrument.** The published values come from a
+  calibrated camera at 120 fps, 10 m away, perpendicular to the shooting plane. A webcam a few
+  metres away at 30–60 fps is substantially noisier, and no error budget comparing the two has
+  been established.
+- **Populations are blended.** Paper 1's shooters were professionals, Paper 2's were
+  recreational. Mixing their numbers is a real weakness.
+- **2D only.** One camera cannot see shoulder rotation, hand placement, or anything out of the
+  camera plane. Turning ~20° off side-on degrades every angle.
+- **No causal claim is available.** Every finding here is cross-sectional. No study has shown
+  that *changing* your form toward these values improves your shooting.
+- Not coaching advice. Not medical advice.
 
 ## Sources
 
-See [`PROVENANCE.md`](PROVENANCE.md) for the full register with per-number confidence
-ratings. Pose estimation uses Google's pretrained
-[MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker);
-that model is infrastructure here, not a contribution of this project.
+- Cabarkapa et al. (2022). *Impact of Distance and Proficiency on Shooting Kinematics in
+  Professional Male Basketball Players.* J Funct Morphol Kinesiol 7(4):78.
+  [doi:10.3390/jfmk7040078](https://doi.org/10.3390/jfmk7040078) — 10 professionals, 150
+  attempts, 2D sagittal video at 120 fps.
+- Cabarkapa et al. (2022). *Differences in Biomechanical Characteristics between Made and
+  Missed Jump Shots in Male Basketball Players.* Biomechanics 2(3):352–360.
+  [doi:10.3390/biomechanics2030028](https://doi.org/10.3390/biomechanics2030028) — 29 players,
+  580 attempts, made-vs-missed.
+
+Full per-number provenance, including every caveat and the unresolved angle convention, is in
+[`reference/shooting_reference.json`](reference/shooting_reference.json) and
+[`PROVENANCE.md`](PROVENANCE.md).
+
+Pose estimation uses Google's pretrained
+[MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker).
+That model is infrastructure, not a contribution of this project.
+
+Built with assistance from Claude (Anthropic). All reference values were traced to their
+original sources and checked by hand; the limitations above are stated because they are real,
+not as boilerplate.

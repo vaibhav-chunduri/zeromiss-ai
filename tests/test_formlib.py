@@ -1,27 +1,27 @@
-"""
-Known-answer tests for the geometry and segmentation rules.
+"""Known-answer tests for geometry, segmentation, landmark conversion and scoring.
 
-These are the SAME cases that were run and passed in JavaScript against the
-browser implementation. They have NOT been run in Python -- no interpreter was
-available on the machine where this was written. Run `python -m pytest tests/`
-first thing; if anything fails, the Python port drifted from the verified JS.
+Run:  python -m pytest tests/ -v
 """
 import math
-import sys
 import os
+import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from formlib import (  # noqa: E402
-    angle_at, forearm_elevation, Frame, find_releases, analyze_shot,
+    angle_at, elevation, Frame, Shot, find_releases, analyze_shot,
+    frame_from_landmarks, load_profile, deviations, ranked_cues,
+    NOSE_FRACTION_OF_STATURE,
 )
 
 TOL = 0.01
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+REF_PATH = os.path.join(ROOT, "reference", "shooting_reference.json")
 
 
-# --------------------------------------------------------------------------
-# geometry — 9 cases, all verified passing in JS
-# --------------------------------------------------------------------------
+# ==========================================================================
+# geometry
+# ==========================================================================
 
 def test_straight_arm_is_180():
     assert abs(angle_at(0, 100, 0, 0, 0, 200) - 180) < TOL
@@ -39,269 +39,313 @@ def test_knee_135():
     assert abs(angle_at(0, 100, 0, 0, 70.7, 170.7) - 135) < TOL
 
 
-def test_forearm_up_right_45():
-    assert abs(forearm_elevation(0, 100, 100, 0) - 45) < TOL
+def test_elevation_up_right_45():
+    assert abs(elevation(0, 100, 100, 0) - 45) < TOL
 
 
-def test_forearm_flat_is_zero():
-    assert abs(forearm_elevation(0, 100, 100, 100) - 0) < TOL
+def test_elevation_flat_is_zero():
+    assert abs(elevation(0, 100, 100, 100) - 0) < TOL
 
 
-def test_forearm_straight_up_90():
-    assert abs(forearm_elevation(0, 100, 0, 0) - 90) < TOL
+def test_elevation_straight_up_90():
+    assert abs(elevation(0, 100, 0, 0) - 90) < TOL
 
 
-def test_forearm_down_is_negative():
-    assert abs(forearm_elevation(0, 0, 100, 100) - -45) < TOL
+def test_elevation_downward_is_negative():
+    assert abs(elevation(0, 0, 100, 100) + 45) < TOL
 
 
-def test_handedness_mirror_symmetry():
-    """A left-handed shooter must read the same elevation as a right-handed one."""
-    right = forearm_elevation(0, 100, 100, 0)
-    left = forearm_elevation(0, 100, -100, 0)
-    assert abs(right - left) < TOL
+def test_elevation_handedness_mirror_symmetry():
+    assert abs(elevation(0, 100, 100, 0) - elevation(0, 100, -100, 0)) < TOL
 
 
 def test_degenerate_zero_length_is_nan():
     assert math.isnan(angle_at(0, 0, 0, 0, 10, 10))
 
 
-# --------------------------------------------------------------------------
-# segmentation — synthetic shot, verified in JS
-# --------------------------------------------------------------------------
+# ==========================================================================
+# landmark -> Frame
+# ==========================================================================
+
+class _LM:
+    def __init__(self, x, y, visibility=1.0):
+        self.x, self.y, self.visibility = x, y, visibility
+
+
+def _pose(overrides=None):
+    """33 landmarks, upright stance, arm hanging straight down, feet at y=0.95."""
+    lms = [_LM(0.5, 0.5) for _ in range(33)]
+    lms[0] = _LM(0.50, 0.10)    # nose
+    lms[11] = _LM(0.50, 0.25)   # L shoulder
+    lms[12] = _LM(0.50, 0.25)   # R shoulder
+    lms[13] = _LM(0.50, 0.45)   # L elbow
+    lms[14] = _LM(0.50, 0.45)   # R elbow
+    lms[15] = _LM(0.50, 0.65)   # L wrist
+    lms[16] = _LM(0.50, 0.65)   # R wrist
+    lms[23] = _LM(0.50, 0.55)   # L hip
+    lms[24] = _LM(0.50, 0.55)   # R hip
+    lms[25] = _LM(0.50, 0.75)   # L knee
+    lms[26] = _LM(0.50, 0.75)   # R knee
+    lms[27] = _LM(0.50, 0.95)   # L ankle
+    lms[28] = _LM(0.50, 0.95)   # R ankle
+    for i, lm in (overrides or {}).items():
+        lms[i] = lm
+    return lms
+
+
+def test_frame_straight_limbs_read_180():
+    f = frame_from_landmarks(_pose(), 0.0, 1920, 1080, "right")
+    assert f.ok
+    assert abs(f.elbow_angle - 180) < 0.5
+    assert abs(f.knee_angle - 180) < 0.5
+
+
+def test_aspect_ratio_is_corrected():
+    """A 90-degree elbow must read 90 on a 16:9 frame.
+
+    MediaPipe normalises x by width and y by height; skipping the pixel
+    conversion skews every angle. This is the guard for that.
+    """
+    w, h = 1920, 1080
+    dx_norm = ((0.45 - 0.25) * h) / w          # same pixel distance, as an x fraction
+    f = frame_from_landmarks(_pose({16: _LM(0.5 + dx_norm, 0.45)}), 0.0, w, h, "right")
+    assert abs(f.elbow_angle - 90) < 0.5, f"aspect ratio not corrected: {f.elbow_angle}"
+
+
+def test_stature_estimate_matches_nose_fraction():
+    h = 1080
+    f = frame_from_landmarks(_pose(), 0.0, 1920, h, "right")
+    expected = ((0.95 - 0.10) * h) / NOSE_FRACTION_OF_STATURE
+    assert abs(f.stature - expected) < 0.5
+
+
+def test_elbow_height_is_a_ratio_of_stature():
+    h = 1080
+    f = frame_from_landmarks(_pose(), 0.0, 1920, h, "right")
+    expected = ((0.95 - 0.45) * h) / f.stature
+    assert abs(f.elbow_height - expected) < 1e-6
+    assert 0.3 < f.elbow_height < 0.9      # sane range for a standing human
+
+
+def test_height_ratios_are_scale_invariant():
+    """Same pose filmed larger or smaller must give the same ratios."""
+    near = frame_from_landmarks(_pose(), 0.0, 1920, 1080, "right")
+    far = frame_from_landmarks(_pose({
+        0: _LM(0.50, 0.30), 11: _LM(0.50, 0.375), 12: _LM(0.50, 0.375),
+        13: _LM(0.50, 0.475), 14: _LM(0.50, 0.475),
+        15: _LM(0.50, 0.575), 16: _LM(0.50, 0.575),
+        23: _LM(0.50, 0.525), 24: _LM(0.50, 0.525),
+        25: _LM(0.50, 0.625), 26: _LM(0.50, 0.625),
+        27: _LM(0.50, 0.725), 28: _LM(0.50, 0.725),
+    }), 0.0, 1920, 1080, "right")
+    assert abs(near.elbow_height - far.elbow_height) < 0.02
+
+
+def test_ground_uses_the_lower_foot():
+    """One foot lifted must not move the floor upward."""
+    f = frame_from_landmarks(_pose({27: _LM(0.50, 0.80)}), 0.0, 1920, 1080, "right")
+    assert abs(f.ground - 0.95 * 1080) < 0.5
+
+
+def test_unpopulated_visibility_does_not_kill_every_frame():
+    """The Tasks API often returns visibility 0.0 or omits it entirely. Reading
+    that as 'invisible' would silently detect zero shots forever."""
+    zeros = _pose()
+    for lm in zeros:
+        lm.visibility = 0.0
+    assert frame_from_landmarks(zeros, 0.0, 1920, 1080, "right").ok
+
+    class _Bare:
+        def __init__(self, x, y): self.x, self.y = x, y
+    bare = [_Bare(lm.x, lm.y) for lm in _pose()]
+    assert frame_from_landmarks(bare, 0.0, 1920, 1080, "right").ok
+
+
+def test_genuine_low_visibility_still_rejects():
+    f = frame_from_landmarks(_pose({16: _LM(0.5, 0.65, 0.2)}), 0.0, 1920, 1080, "right")
+    assert not f.ok
+
+
+def test_left_handed_reads_the_left_arm():
+    lms = _pose({13: _LM(0.50, 0.45), 15: _LM(0.62, 0.45)})   # bend left arm only
+    assert abs(frame_from_landmarks(lms, 0., 1920, 1080, "right").elbow_angle - 180) < 0.5
+    assert frame_from_landmarks(lms, 0., 1920, 1080, "left").elbow_angle < 150
+
+
+# ==========================================================================
+# segmentation
+# ==========================================================================
 
 def _lerp(a, b, u):
     return a + (b - a) * max(0.0, min(1.0, u))
 
 
 def _synthetic_frame(t):
-    """Dip 0.00-0.40s, rise and extend 0.40-0.80s (release at 0.80), then descend."""
+    """Dip 0.00-0.40s (deepest knee at 0.40), rise and extend to release at 0.80."""
     if t < 0.40:
         u = t / 0.40
-        knee, wn, ws, el = _lerp(175, 135, u), _lerp(-0.90, -0.70, u), _lerp(-0.55, -0.40, u), _lerp(95, 90, u)
+        knee, hip, elbow = _lerp(175, 116, u), _lerp(170, 141, u), _lerp(150, 58, u)
+        won, eh, rel_a = _lerp(-0.90, -0.70, u), _lerp(0.85, 0.68, u), _lerp(-40, -20, u)
     elif t < 0.80:
         u = (t - 0.40) / 0.40
-        knee, wn, ws, el = _lerp(135, 175, u), _lerp(-0.70, 0.30, u), _lerp(-0.40, 0.95, u), _lerp(90, 168, u)
+        knee, hip, elbow = _lerp(116, 175, u), _lerp(141, 172, u), _lerp(58, 168, u)
+        won, eh, rel_a = _lerp(-0.70, 0.30, u), _lerp(0.68, 1.05, u), _lerp(-20, 59, u)
     else:
         u = (t - 0.80) / 0.50
-        knee, wn, ws, el = 175, _lerp(0.30, -0.40, u), _lerp(0.95, 0.10, u), _lerp(168, 150, u)
-    return Frame(t=t, ok=True, elbow=el, knee=knee, hip=170.0,
-                 forearm=_lerp(20, 55, min(1.0, t / 0.8)),
-                 wrist_above_shoulder=ws, wrist_above_nose=wn, scale=1.0)
+        knee, hip, elbow = 175, 172, _lerp(168, 150, u)
+        won, eh, rel_a = _lerp(0.30, -0.40, u), _lerp(1.05, 0.9, u), _lerp(59, 30, u)
+    return Frame(t=t, ok=True, knee_angle=knee, hip_angle=hip, elbow_angle=elbow,
+                 shoulder=80.0, elbow_height=eh, release_height=1.38,
+                 release_angle=rel_a, wrist_over_nose=won,
+                 ground=1000.0, stature=800.0,
+                 elbow_y=1000.0 - eh * 800.0, wrist_y=1000.0 - 1.38 * 800.0)
 
 
-def _synthetic_frames(n_shots=1, fps=60, gap=2.0):
-    frames = []
+def _frames(n_shots=1, fps=60, gap=2.0):
+    out = []
     for k in range(n_shots):
         for i in range(91):
             f = _synthetic_frame(i / fps)
             f.t = k * gap + i / fps
-            frames.append(f)
-    return frames
+            out.append(f)
+    return out
 
 
 def test_detects_exactly_one_release():
-    assert len(find_releases(_synthetic_frames(1))) == 1
+    assert len(find_releases(_frames(1))) == 1
 
 
 def test_refractory_prevents_double_fire():
-    """Two shots 2 s apart must register as exactly two, not four."""
-    assert len(find_releases(_synthetic_frames(2))) == 2
+    assert len(find_releases(_frames(2))) == 2
 
 
-def test_release_lands_at_apex():
-    frames = _synthetic_frames(1)
-    idx = find_releases(frames)[0]
-    assert abs(frames[idx].t - 0.80) < 0.06
+def test_release_lands_at_the_apex():
+    fr = _frames(1)
+    assert abs(fr[find_releases(fr)[0]].t - 0.80) < 0.06
 
 
-def test_set_point_recovers_most_folded_elbow():
-    """The regression this test exists for: an earlier rule used 'wrist passes
-    shoulder height' and reported 116 deg instead of the true 90 deg."""
-    frames = _synthetic_frames(1)
-    shot = analyze_shot(frames, find_releases(frames)[0])
-    assert abs(shot.elbow_set_point - 90) < 1.0
+def test_preparatory_frame_is_deepest_knee_flexion():
+    fr = _frames(1)
+    shot = analyze_shot(fr, find_releases(fr)[0])
+    assert abs(shot.knee_angle - 116) < 1.0
+    assert abs(shot.hip_angle - 141) < 1.5
+    assert abs(shot.elbow_angle - 58) < 1.5
 
 
-def test_knee_load_is_the_minimum():
-    frames = _synthetic_frames(1)
-    shot = analyze_shot(frames, find_releases(frames)[0])
-    assert abs(shot.knee_load - 135) < 1.0
+def test_elbow_height_taken_from_preparatory_not_release():
+    """Regression: elbow height is a preparatory-phase variable. Reading it at
+    release would report ~1.05 instead of ~0.68 and invert the feedback."""
+    fr = _frames(1)
+    shot = analyze_shot(fr, find_releases(fr)[0])
+    assert abs(shot.elbow_height - 0.68) < 0.02
+
+
+def test_release_angle_taken_at_release():
+    fr = _frames(1)
+    shot = analyze_shot(fr, find_releases(fr)[0])
+    assert abs(shot.release_angle - 59) < 2.0
 
 
 def test_load_to_release_duration():
-    frames = _synthetic_frames(1)
-    shot = analyze_shot(frames, find_releases(frames)[0])
-    assert abs(shot.load_to_release - 0.40) < 0.03
+    fr = _frames(1)
+    assert abs(analyze_shot(fr, find_releases(fr)[0]).load_to_release - 0.40) < 0.03
 
 
-def test_no_release_when_hand_stays_low():
-    """A dribble or a pass must not be counted as a shot."""
-    frames = [
-        Frame(t=i / 60, ok=True, elbow=120, knee=170, hip=170, forearm=10,
-              wrist_above_shoulder=-0.5, wrist_above_nose=-0.8, scale=1.0)
-        for i in range(120)
-    ]
-    assert find_releases(frames) == []
+def test_dribbling_is_not_a_shot():
+    fr = [Frame(t=i / 60, ok=True, knee_angle=170, hip_angle=170, elbow_angle=120,
+                shoulder=40, elbow_height=0.6, release_height=0.7, release_angle=5,
+                wrist_over_nose=-0.8, ground=1000., stature=800.,
+                elbow_y=520., wrist_y=440.) for i in range(120)]
+    assert find_releases(fr) == []
 
 
 def test_invisible_joints_are_skipped():
-    frames = _synthetic_frames(1)
-    for f in frames:
+    fr = _frames(1)
+    for f in fr:
         f.ok = False
-    assert find_releases(frames) == []
+    assert find_releases(fr) == []
 
 
-# --------------------------------------------------------------------------
-# landmark -> Frame conversion (the path analyze_clip.py depends on)
-# --------------------------------------------------------------------------
+# ==========================================================================
+# reference profile and scoring
+# ==========================================================================
 
-class _LM:
-    """Stand-in for a MediaPipe NormalizedLandmark."""
-    def __init__(self, x, y, visibility=1.0):
-        self.x, self.y, self.visibility = x, y, visibility
-
-
-def _pose(overrides=None):
-    """33 landmarks, normalised coords, a plausible upright standing pose."""
-    lms = [_LM(0.5, 0.5) for _ in range(33)]
-    lms[0] = _LM(0.50, 0.10)    # nose
-    lms[12] = _LM(0.50, 0.25)   # right shoulder
-    lms[14] = _LM(0.50, 0.45)   # right elbow
-    lms[16] = _LM(0.50, 0.65)   # right wrist  (arm hanging straight down)
-    lms[24] = _LM(0.50, 0.55)   # right hip
-    lms[26] = _LM(0.50, 0.75)   # right knee
-    lms[28] = _LM(0.50, 0.95)   # right ankle
-    lms[11] = _LM(0.50, 0.25)   # left shoulder
-    lms[23] = _LM(0.50, 0.55)   # left hip
-    for i, lm in (overrides or {}).items():
-        lms[i] = lm
-    return lms
+def test_profile_loads_with_both_tiers():
+    p = load_profile(REF_PATH)
+    assert p["tier1_outcome_validated"]
+    assert p["tier2_descriptive_only"]
 
 
-def test_frame_from_landmarks_straight_limbs():
-    from formlib import frame_from_landmarks
-    f = frame_from_landmarks(_pose(), t=0.0, width=1920, height=1080, hand="right")
-    assert f.ok
-    assert abs(f.elbow - 180) < 0.5
-    assert abs(f.knee - 180) < 0.5
+def test_every_target_is_well_formed_for_every_shot_type():
+    p = load_profile(REF_PATH)
+    for tier in ("tier1_outcome_validated", "tier2_descriptive_only"):
+        for key, spec in p[tier].items():
+            if not isinstance(spec, dict) or "by_shot" not in spec:
+                continue
+            for shot_type in ("free_throw", "two_point", "three_point"):
+                band = spec["by_shot"][shot_type]
+                assert "target" in band and "sd" in band, f"{key}/{shot_type}"
+                assert band["sd"] > 0, f"{key}/{shot_type} has non-positive SD"
 
 
-def test_aspect_ratio_is_corrected():
-    """A 90-degree elbow must read 90 regardless of frame aspect ratio.
-
-    MediaPipe normalises x by width and y by height, so failing to convert to
-    pixels before the trigonometry skews every angle. This is the regression
-    guard for that.
-    """
-    from formlib import frame_from_landmarks
-    # elbow at (0.5,0.45); wrist displaced purely horizontally by the SAME
-    # number of pixels as the shoulder is displaced vertically, on a 16:9 frame.
-    w, h = 1920, 1080
-    dy_px = (0.45 - 0.25) * h           # shoulder above elbow, in pixels
-    dx_norm = dy_px / w                 # same pixel distance, as an x fraction
-    lms = _pose({16: _LM(0.5 + dx_norm, 0.45)})
-    f = frame_from_landmarks(lms, t=0.0, width=w, height=h, hand="right")
-    assert abs(f.elbow - 90) < 0.5, f"aspect ratio not corrected: got {f.elbow}"
+def _pro_shot(**over):
+    """A shot sitting exactly on the free-throw professional means."""
+    base = dict(t_release=1.0, shot_type="free_throw", hand="right",
+                elbow_height=0.701, release_angle=60.8, hip_angle=143.9,
+                knee_angle=121.5, elbow_angle=61.9, release_height=1.307,
+                shoulder=78.9, load_to_release=0.4)
+    base.update(over)
+    return Shot(**base)
 
 
-def test_low_visibility_marks_frame_unusable():
-    from formlib import frame_from_landmarks
-    lms = _pose({16: _LM(0.5, 0.65, visibility=0.2)})   # wrist occluded
-    f = frame_from_landmarks(lms, t=0.0, width=1920, height=1080, hand="right")
-    assert not f.ok
+def test_on_target_shot_scores_all_good():
+    devs = deviations(_pro_shot(), load_profile(REF_PATH))
+    assert all(v["status"] == "good" for v in devs.values()), devs
 
 
-def test_left_handed_reads_left_side():
-    from formlib import frame_from_landmarks
-    # bend ONLY the left arm; right-hand mode must not see it
-    lms = _pose({13: _LM(0.50, 0.45), 15: _LM(0.62, 0.45)})
-    right = frame_from_landmarks(lms, 0.0, 1920, 1080, hand="right")
-    left = frame_from_landmarks(lms, 0.0, 1920, 1080, hand="left")
-    assert abs(right.elbow - 180) < 0.5
-    assert left.elbow < 150
+def test_z_score_bands():
+    p = load_profile(REF_PATH)
+    # release_angle free throw: 60.8 +/- 6.3
+    assert deviations(_pro_shot(release_angle=60.8 + 6.0), p)["release_angle"]["status"] == "good"
+    assert deviations(_pro_shot(release_angle=60.8 + 9.0), p)["release_angle"]["status"] == "warn"
+    assert deviations(_pro_shot(release_angle=60.8 + 20.0), p)["release_angle"]["status"] == "bad"
 
 
-def test_scale_normalisation_is_distance_invariant():
-    """The same pose filmed at two apparent sizes must give the same
-    scale-normalised wrist height."""
-    from formlib import frame_from_landmarks
-    near = _pose()
-    far = _pose({
-        0: _LM(0.50, 0.30), 12: _LM(0.50, 0.3750), 14: _LM(0.50, 0.4750),
-        16: _LM(0.50, 0.5750), 24: _LM(0.50, 0.5250), 26: _LM(0.50, 0.6250),
-        28: _LM(0.50, 0.7250), 11: _LM(0.50, 0.3750), 23: _LM(0.50, 0.5250),
-    })
-    a = frame_from_landmarks(near, 0.0, 1920, 1080, hand="right")
-    b = frame_from_landmarks(far, 0.0, 1920, 1080, hand="right")
-    assert abs(a.wrist_above_shoulder - b.wrist_above_shoulder) < 0.02
+def test_z_sign_follows_direction():
+    p = load_profile(REF_PATH)
+    assert deviations(_pro_shot(elbow_height=0.50), p)["elbow_height"]["z"] < 0
+    assert deviations(_pro_shot(elbow_height=0.90), p)["elbow_height"]["z"] > 0
 
 
-# --------------------------------------------------------------------------
-# reference profile
-# --------------------------------------------------------------------------
-
-def test_profile_loads_and_every_target_is_well_formed():
-    from formlib import load_profile
-    import os
-    root = os.path.join(os.path.dirname(__file__), "..")
-    p = load_profile(os.path.join(root, "reference", "curry_profile.json"))
-    assert p["targets"]
-    for key, t in p["targets"].items():
-        for field in ("value", "tolerance", "confidence", "is_proxy", "note"):
-            assert field in t, f"{key} missing {field}"
-        assert t["tolerance"] > 0, f"{key} has non-positive tolerance"
-
-
-def test_deviation_status_bands():
-    from formlib import Shot, deviations, load_profile
-    import os
-    root = os.path.join(os.path.dirname(__file__), "..")
-    p = load_profile(os.path.join(root, "reference", "curry_profile.json"))
-    # knee reference is 135 +/- 15
-    assert deviations(Shot(1., 90., 165., 135., .40, 52., .3), p)["knee_load"]["status"] == "good"
-    assert deviations(Shot(1., 90., 165., 155., .40, 52., .3), p)["knee_load"]["status"] == "warn"
-    assert deviations(Shot(1., 90., 165., 180., .40, 52., .3), p)["knee_load"]["status"] == "bad"
+def test_tier1_flag_is_set_correctly():
+    devs = deviations(_pro_shot(), load_profile(REF_PATH))
+    assert devs["elbow_height"]["tier1"] is True
+    assert devs["release_angle"]["tier1"] is True
+    assert devs["hip_angle"]["tier1"] is True
+    assert devs["knee_angle"]["tier1"] is False
+    assert devs["elbow_angle"]["tier1"] is False
 
 
 def test_nan_measurement_is_na_not_a_crash():
-    from formlib import Shot, deviations, load_profile
-    import os
-    root = os.path.join(os.path.dirname(__file__), "..")
-    p = load_profile(os.path.join(root, "reference", "curry_profile.json"))
-    d = deviations(Shot(1., float("nan"), 165., 135., .40, 52., .3), p)
-    assert d["elbow_set_point"]["status"] == "na"
+    devs = deviations(_pro_shot(knee_angle=float("nan")), load_profile(REF_PATH))
+    assert devs["knee_angle"]["status"] == "na"
 
 
-def test_release_time_is_flagged_as_a_proxy():
-    """Curry's cited 0.40 s is catch->release; we measure load->release."""
-    from formlib import load_profile
-    import os
-    root = os.path.join(os.path.dirname(__file__), "..")
-    p = load_profile(os.path.join(root, "reference", "curry_profile.json"))
-    assert p["targets"]["release_time_s"]["is_proxy"] is True
+def test_shot_type_changes_the_targets():
+    p = load_profile(REF_PATH)
+    ft = deviations(_pro_shot(shot_type="free_throw"), p)["knee_angle"]["target"]
+    tp = deviations(_pro_shot(shot_type="three_point"), p, "three_point")["knee_angle"]["target"]
+    assert ft != tp and abs(ft - 121.5) < 0.01 and abs(tp - 112.5) < 0.01
 
 
-def test_unpopulated_visibility_does_not_kill_every_frame():
-    """Regression: the MediaPipe Tasks API often returns visibility=0.0 or None.
-
-    If that were read as "invisible", every frame would be unusable and the tool
-    would silently detect zero shots forever.
-    """
-    from formlib import frame_from_landmarks
-    zeros = _pose()
-    for lm in zeros:
-        lm.visibility = 0.0
-    assert frame_from_landmarks(zeros, 0.0, 1920, 1080, hand="right").ok
-
-    class _Bare:
-        def __init__(self, x, y): self.x, self.y = x, y
-    bare = [_Bare(lm.x, lm.y) for lm in _pose()]
-    assert frame_from_landmarks(bare, 0.0, 1920, 1080, hand="right").ok
+def test_cues_put_outcome_linked_metrics_first():
+    """A shooter off on both knee angle (not predictive) and elbow height
+    (strongest predictor) must be told about elbow height first."""
+    p = load_profile(REF_PATH)
+    shot = _pro_shot(knee_angle=121.5 + 30, elbow_height=0.701 - 0.13)
+    cues = ranked_cues(shot, p)
+    assert cues[0][0] == "elbow_height", [c[0] for c in cues]
 
 
-def test_genuine_low_visibility_still_rejects():
-    """But a real positive score below threshold must still mark the frame bad."""
-    from formlib import frame_from_landmarks
-    lms = _pose({16: _LM(0.5, 0.65, visibility=0.2)})
-    assert not frame_from_landmarks(lms, 0.0, 1920, 1080, hand="right").ok
+def test_cues_empty_for_an_on_target_shot():
+    assert ranked_cues(_pro_shot(), load_profile(REF_PATH)) == []

@@ -24,7 +24,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-from formlib import frame_from_landmarks, segment, deviations, load_profile  # noqa: E402
+from formlib import (  # noqa: E402
+    frame_from_landmarks, segment, deviations, ranked_cues, load_profile,
+)
 
 MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
@@ -44,7 +46,7 @@ def _require(mod, pip_name=None):
 
 
 def analyze(video_path, hand="right", model_path="models/pose_landmarker_full.task",
-            overlay_path=None):
+            overlay_path=None, shot_type="free_throw"):
     cv2 = _require("cv2", "opencv-python")
     _require("mediapipe")
     import mediapipe as mp
@@ -118,7 +120,7 @@ def analyze(video_path, hand="right", model_path="models/pose_landmarker_full.ta
     if writer:
         writer.release()
 
-    shots = segment(frames)
+    shots = segment(frames, shot_type=shot_type, hand=hand)
     return {
         "video": os.path.basename(video_path),
         "fps": fps,
@@ -126,6 +128,7 @@ def analyze(video_path, hand="right", model_path="models/pose_landmarker_full.ta
         "frames_with_pose": len(frames),
         "frames_pose_dropped": n_dropped,
         "hand": hand,
+        "shot_type": shot_type,
         "shots": [dataclasses.asdict(s) for s in shots],
     }, shots
 
@@ -138,10 +141,12 @@ def main():
     ap.add_argument("--model", default="models/pose_landmarker_full.task")
     ap.add_argument("--out", default=None, help="write shots to this JSON file")
     ap.add_argument("--overlay", default=None, help="write an annotated video here")
-    ap.add_argument("--profile", default="reference/curry_profile.json")
+    ap.add_argument("--profile", default="reference/shooting_reference.json")
+    ap.add_argument("--shot-type", choices=["free_throw","two_point","three_point"],
+                    default="free_throw", help="selects which reference values to score against")
     args = ap.parse_args()
 
-    report, shots = analyze(args.video, args.hand, args.model, args.overlay)
+    report, shots = analyze(args.video, args.hand, args.model, args.overlay, args.shot_type)
 
     pose_rate = report["frames_with_pose"] / max(1, report["frames_read"])
     print(f"\n{report['video']}  {report['fps']:.0f} fps  "
@@ -152,16 +157,23 @@ def main():
     print(f"{len(shots)} shot(s) detected\n")
 
     profile = load_profile(args.profile)
+    print("  [*] = significantly separated made from missed shots (n=580 attempts)\n")
     for i, shot in enumerate(shots, 1):
-        print(f"--- shot {i}  (t={shot.t_release:.2f}s) ---")
-        for feat, d in deviations(shot, profile).items():
+        print(f"--- shot {i}  (t={shot.t_release:.2f}s, {shot.shot_type}) ---")
+        devs = deviations(shot, profile)
+        # outcome-linked variables first, then the merely descriptive ones
+        for feat in sorted(devs, key=lambda k: (not devs[k]["tier1"], k)):
+            d = devs[feat]
+            star = " *" if d["tier1"] else "  "
             if d["status"] == "na":
-                print(f"  {feat:<18} --")
+                print(f"     {feat:<16}{star}      --")
                 continue
-            flag = {"good": "ok ", "warn": "~  ", "bad": "!! "}[d["status"]]
-            proxy = "  [proxy]" if d["is_proxy"] else ""
-            print(f"  {flag}{feat:<18} {d['measured']:7.2f}  "
-                  f"ref {d['reference']:6.2f}  d={d['deviation']:+7.2f}{proxy}")
+            flag = {"good": "ok  ", "warn": "~~  ", "bad": "!!  "}[d["status"]]
+            print(f"  {flag}{feat:<16}{star} {d['measured']:8.3f}  "
+                  f"ref {d['target']:7.3f} +/-{d['sd']:.3f}  z={d['z']:+5.2f}")
+        cues = ranked_cues(shot, profile)
+        if cues:
+            print("     → fix first: " + ", ".join(k for k, _ in cues[:2]))
         print()
 
     if args.out:

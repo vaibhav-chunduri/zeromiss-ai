@@ -24,13 +24,16 @@ import argparse
 import json
 import sys
 
+# Ordered with the three outcome-validated variables first.
 FEATURES = [
-    "elbow_set_point",
-    "elbow_release",
-    "knee_load",
-    "load_to_release",
-    "forearm_release",
+    "elbow_height",     # strongest made/missed discriminator in the source study
+    "release_angle",
+    "hip_angle",
+    "knee_angle",
+    "elbow_angle",
+    "release_height",
 ]
+TIER1 = {"elbow_height", "release_angle", "hip_angle"}
 
 
 def load(paths, target="binary"):
@@ -146,7 +149,9 @@ def main():
         coefs = clf[-1].coef_[0]
         print("\nStandardised coefficients (full fit, not cross-validated):")
         for f, c in sorted(zip(FEATURES, coefs), key=lambda kv: -abs(kv[1])):
-            print(f"  {f:<20} {c:+.3f}")
+            star = " *" if f in TIER1 else "  "
+            print(f"  {f:<18}{star} {c:+.3f}")
+        print("  (* = separated made from missed shots in Cabarkapa et al. 2022)")
         print("\nNote: with n this small these coefficients are unstable. Do not read\n"
               "a causal story into their signs.")
 
