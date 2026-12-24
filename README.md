@@ -114,7 +114,7 @@ src/analyze_clip.py               Recorded video file → per-shot measurements
 src/spl_dataset.py                Loads the MLSE SPL open dataset into the same features
 src/compare_to_dataset.py         Your shots vs the 580, plus a personal model
 train/train_outcome_model.py      The experiment: does form predict make/miss?
-tests/test_formlib.py             43 known-answer tests
+tests/test_formlib.py             48 known-answer tests
 RESULTS.md                        The experiment and what it found
 ```
 
@@ -122,7 +122,7 @@ RESULTS.md                        The experiment and what it found
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest tests/ -v        # 43 passed
+.venv/bin/python -m pytest tests/ -v        # 48 passed
 ```
 
 Tested on Python 3.9.6 / mediapipe 1.5.0 / scikit-learn 1.6.1.
@@ -139,7 +139,22 @@ thresholds are untuned guesses.
 
 ### Bugs the testing caught
 
-1. **Standing height was being measured mid-crouch.** Elbow height is defined against the
+1. **The height reference collapsed on real footage.** `standing_reference` took the
+   *maximum* apparent height among upright frames, on the reasoning that the tallest frame
+   must be the most upright. True in principle, catastrophic in practice: maximum is the
+   most outlier-sensitive statistic available, and MediaPipe extrapolates joints that leave
+   the picture. On a real clip with the feet near the bottom edge it chose 1631 px for a
+   shooter who measured 641 px, so every height ratio came out 2.5x too small — release
+   height read 0.45, hip level, instead of ~1.17. Now the median of qualifying frames.
+   Only running real video exposed this; every synthetic test passed.
+2. **Two shots close together shared a preparatory frame.** The 2.5 s lookback reached back
+   past the previous release, so shots 1.8 s apart reported byte-identical knee, hip and
+   elbow values. The window is now bounded by the prior release.
+3. **No anatomical sanity check.** A detection where the shooter was half out of frame
+   reported an elbow *above the head* at the set (0.70 is normal; it read 1.55). Shots
+   outside anatomical bounds are now rejected with the reason stated, rather than entering
+   the dataset.
+4. **Standing height was being measured mid-crouch.** Elbow height is defined against the
    floor and the shooter's standing height. Both were read from the preparatory frame — the
    bottom of the dip, where the head is low. That under-measures height and therefore
    *inflates* every height ratio, including elbow height, the strongest predictor in the
@@ -147,16 +162,16 @@ thresholds are untuned guesses.
    standard deviation of error. The floor and height are now sampled only from frames where
    the shooter stands upright with head and feet visible, and the *tallest* such frame is
    used, since apparent height shrinks as soon as a dip begins.
-2. **Visibility gate would have disabled the tool entirely.** MediaPipe's Tasks API often
+5. **Visibility gate would have disabled the tool entirely.** MediaPipe's Tasks API often
    leaves `visibility` unpopulated at `0.0`, unlike the legacy Solutions API. A
    `visibility > 0.5` gate then marks every frame unusable, so the tool detects zero shots
    forever and reports no error. Absent or non-positive visibility now reads as "unknown,
    assume visible".
-3. **Set point was wrong by ~25°** in an earlier design — defined as "wrist passes shoulder
+6. **Set point was wrong by ~25°** in an earlier design — defined as "wrist passes shoulder
    height", which reads the elbow mid-extension.
-4. **Aspect-ratio skew.** MediaPipe normalises x by width and y by height, so angles must be
+7. **Aspect-ratio skew.** MediaPipe normalises x by width and y by height, so angles must be
    computed in pixel space. `test_aspect_ratio_is_corrected` guards it.
-5. **Camera silently unavailable on `file://`.** Now detected up front with the fix shown
+8. **Camera silently unavailable on `file://`.** Now detected up front with the fix shown
    in the UI instead of a null-reference error.
 
 ---

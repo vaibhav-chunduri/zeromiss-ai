@@ -6,12 +6,14 @@ import math
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from formlib import (  # noqa: E402
-    angle_at, elevation, Frame, Shot, find_releases, analyze_shot,
+    angle_at, elevation, Frame, Shot, find_releases, analyze_shot, segment,
     frame_from_landmarks, load_profile, deviations, ranked_cues,
-    standing_reference, NOSE_FRACTION_OF_STATURE,
+    standing_reference, implausible, NOSE_FRACTION_OF_STATURE,
 )
 
 TOL = 0.01
@@ -431,3 +433,79 @@ def test_cues_put_outcome_linked_metrics_first():
 
 def test_cues_empty_for_an_on_target_shot():
     assert ranked_cues(_pro_shot(), load_profile(REF_PATH)) == []
+
+
+# ==========================================================================
+# regressions found by running real footage through the pipeline
+# ==========================================================================
+
+def test_height_reference_is_robust_to_one_bad_frame():
+    """THE bug real footage exposed.
+
+    An earlier version took the MAXIMUM stature among upright frames, reasoning
+    that the tallest frame is the most upright. On a real clip MediaPipe
+    extrapolated a joint on a handful of frames and produced 1631 px for a
+    shooter who measured 641 px, so every height ratio came out 2.5x too small:
+    release height read 0.45, hip level, instead of ~1.15.
+    """
+    fr = _frames(1)
+    good = standing_reference(fr).stature
+
+    poisoned = _frames(1)
+    for f in poisoned[:3]:                       # three wildly wrong frames
+        f.stature_raw = STAND_STATURE * 2.6
+    after = standing_reference(poisoned).stature
+
+    assert abs(after - good) < 1.0, (
+        f"one bad frame moved the height reference from {good:.0f} to {after:.0f}")
+
+
+def test_preparatory_window_stops_at_the_previous_release():
+    """Two shots close together must not share a preparatory frame.
+
+    Seen on real footage: shots 1.8 s apart reported byte-identical knee, hip
+    and elbow values because the 2.5 s lookback reached past the earlier shot.
+    """
+    fr = _frames(2, gap=1.8)
+    rel = find_releases(fr)
+    assert len(rel) == 2
+    first = analyze_shot(fr, rel[0])
+    second = analyze_shot(fr, rel[1], earliest_t=fr[rel[0]].t)
+    unbounded = analyze_shot(fr, rel[1])
+    assert second.knee_angle == pytest.approx(first.knee_angle, abs=2.0), \
+        "synthetic shots are identical, so bounded values should still match"
+    # the real assertion: the bounded search never looks before the prior release
+    assert second.t_release - second.load_to_release >= fr[rel[0]].t - 1e-6
+    assert unbounded is not None
+
+
+def test_implausible_rejects_impossible_measurements():
+    base = dict(t_release=1.0, shot_type="free_throw", hand="right",
+                elbow_height=0.70, release_angle=60.0, hip_angle=140.0,
+                knee_angle=120.0, elbow_angle=62.0, release_height=1.30,
+                shoulder=78.0, load_to_release=0.4)
+    assert implausible(Shot(**base)) == []
+
+    bad = dict(base); bad["elbow_height"] = 1.553        # elbow above the head
+    assert any("elbow_height" in m for m in implausible(Shot(**bad)))
+
+    bad = dict(base); bad["release_height"] = 0.45       # wrist at hip height
+    assert any("release_height" in m for m in implausible(Shot(**bad)))
+
+    bad = dict(base); bad["knee_angle"] = 39.7           # impossible crouch
+    assert any("knee_angle" in m for m in implausible(Shot(**bad)))
+
+
+def test_nan_measurements_are_not_called_implausible():
+    """Missing is not the same as wrong."""
+    s = Shot(t_release=1.0, shot_type="free_throw", hand="right",
+             elbow_height=float("nan"), release_angle=60.0, hip_angle=140.0,
+             knee_angle=120.0, elbow_angle=62.0, release_height=float("nan"),
+             shoulder=78.0, load_to_release=0.4)
+    assert implausible(s) == []
+
+
+def test_segment_returns_shots_and_rejections():
+    shots, rejected = segment(_frames(1))
+    assert len(shots) == 1
+    assert rejected == []

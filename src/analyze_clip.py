@@ -120,7 +120,7 @@ def analyze(video_path, hand="right", model_path="models/pose_landmarker_full.ta
     if writer:
         writer.release()
 
-    shots = segment(frames, shot_type=shot_type, hand=hand)
+    shots, rejected = segment(frames, shot_type=shot_type, hand=hand)
     return {
         "video": os.path.basename(video_path),
         "fps": fps,
@@ -130,6 +130,7 @@ def analyze(video_path, hand="right", model_path="models/pose_landmarker_full.ta
         "hand": hand,
         "shot_type": shot_type,
         "shots": [dataclasses.asdict(s) for s in shots],
+        "rejected": [{"t": t, "reasons": r} for t, r in rejected],
     }, shots
 
 
@@ -154,7 +155,11 @@ def main():
     if pose_rate < 0.85:
         print("WARNING: pose dropped on >15% of frames. Measurements are unreliable. "
               "Check lighting, framing, and that the whole body is visible.")
-    print(f"{len(shots)} shot(s) detected\n")
+    print(f"{len(shots)} shot(s) detected"
+          + (f", {len(report['rejected'])} rejected as anatomically implausible"
+             if report["rejected"] else "") + "\n")
+    for r in report["rejected"]:
+        print(f"  rejected t={r['t']:.1f}s: {r['reasons'][0]}")
 
     profile = load_profile(args.profile)
     print("  [*] = significantly separated made from missed shots (n=580 attempts)\n")

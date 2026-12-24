@@ -102,20 +102,24 @@ class StandingReference:
     t: float
 
 
-def standing_reference(frames, upright_knee_deg=170.0):
-    """Floor and standing height, taken from the frame where the shooter stands
-    TALLEST among qualifying frames.
+def standing_reference(frames, upright_knee_deg=170.0, min_samples=5):
+    """Floor and standing height, from the MEDIAN of upright frames.
 
-    Taking the maximum is what makes this robust. During the dip the head drops
-    much further than the feet, so apparent height shrinks; the largest
-    apparent height is therefore the genuinely upright one. That frame also has
-    the feet on the floor, unlike an airborne one. Taking merely the latest
-    qualifying frame would accept the start of a dip, where the knee is still
-    nearly straight but the head has already begun to drop.
+    Only frames where the shooter stands with a nearly straight knee, arms
+    down, and head and feet in view are considered, so a crouch cannot
+    contaminate the estimate.
 
-    Returns None when nothing qualifies, rather than guessing.
+    The median matters. An earlier version took the MAXIMUM, reasoning that the
+    tallest frame must be the most upright one. That is true in principle and
+    catastrophic in practice: max is the most outlier-sensitive statistic there
+    is, and MediaPipe extrapolates joints that leave the picture. On real
+    footage with the feet near the bottom edge it picked 1631 px for a shooter
+    who measured 641 px, so every height ratio came out 2.5x too small --
+    release height read 0.45 (hip level) instead of ~1.15.
+
+    Returns None when too few frames qualify, rather than guessing.
     """
-    best = None
+    heights, grounds = [], []
     for f in frames:
         if not (f.feet_in_frame and f.nose_in_frame):
             continue
@@ -125,9 +129,16 @@ def standing_reference(frames, upright_knee_deg=170.0):
             continue
         if f.wrist_over_nose > -0.4:           # arms raised: mid-shot
             continue
-        if best is None or f.stature_raw > best.stature:
-            best = StandingReference(ground=f.ground_raw, stature=f.stature_raw, t=f.t)
-    return best
+        heights.append(f.stature_raw)
+        grounds.append(f.ground_raw)
+
+    if len(heights) < min_samples:
+        return None
+    heights.sort()
+    grounds.sort()
+    mid = len(heights) // 2
+    return StandingReference(ground=grounds[mid], stature=heights[mid],
+                             t=float("nan"))
 
 
 def frame_from_landmarks(landmarks, t, width, height, hand="right"):
@@ -236,11 +247,41 @@ def find_releases(frames):
     return out
 
 
-def analyze_shot(frames, release_idx, shot_type="free_throw", hand="right", ref=None):
+# A measurement outside these ranges is not a shot the model should be fed.
+# Bounds are anatomical, not statistical: the elbow cannot sit above the head
+# at the set, the wrist cannot be at hip height at release, and so on.
+PLAUSIBLE = {
+    "elbow_height": (0.30, 1.10),
+    "release_height": (0.80, 1.80),
+    "knee_angle": (60.0, 180.0),
+    "hip_angle": (60.0, 190.0),
+    "elbow_angle": (20.0, 180.0),
+    "release_angle": (0.0, 110.0),
+}
+
+
+def implausible(shot):
+    """Which measurements fall outside anatomical bounds. Empty means fine."""
+    bad = []
+    for key, (lo, hi) in PLAUSIBLE.items():
+        v = getattr(shot, key, None)
+        if v is None or not math.isfinite(v):
+            continue
+        if not (lo <= v <= hi):
+            bad.append(f"{key}={v:.3f} outside [{lo}, {hi}]")
+    return bad
+
+
+def analyze_shot(frames, release_idx, shot_type="free_throw", hand="right", ref=None,
+                 earliest_t=None):
     """Preparatory frame = deepest knee flexion, matching the papers' definition
     of 'the initial concentric motion while the shooter was still on the ground'."""
     rel = frames[release_idx]
 
+    # The search window must not reach back past the PREVIOUS release, or two
+    # shots taken close together share a preparatory frame and report identical
+    # measurements. Seen on real footage: shots 1.8 s apart produced byte-equal
+    # knee, hip and elbow values.
     prep_idx, min_knee = release_idx, float("inf")
     for i in range(release_idx, -1, -1):
         f = frames[i]
@@ -248,7 +289,9 @@ def analyze_shot(frames, release_idx, shot_type="free_throw", hand="right", ref=
             continue
         if rel.t - f.t > 2.5:
             break
-        if f.knee_angle < min_knee:
+        if earliest_t is not None and f.t <= earliest_t:
+            break
+        if math.isfinite(f.knee_angle) and f.knee_angle < min_knee:
             min_knee, prep_idx = f.knee_angle, i
     prep = frames[prep_idx]
 
@@ -276,9 +319,20 @@ def analyze_shot(frames, release_idx, shot_type="free_throw", hand="right", ref=
     )
 
 
-def segment(frames, shot_type="free_throw", hand="right"):
+def segment(frames, shot_type="free_throw", hand="right", drop_implausible=True):
+    """All shots in a clip. Returns (shots, rejected) where rejected lists
+    (time, reasons) for detections that failed the anatomical sanity check."""
     ref = standing_reference(frames)
-    return [analyze_shot(frames, i, shot_type, hand, ref) for i in find_releases(frames)]
+    out, rejected, prev_t = [], [], None
+    for i in find_releases(frames):
+        shot = analyze_shot(frames, i, shot_type, hand, ref, earliest_t=prev_t)
+        prev_t = frames[i].t
+        bad = implausible(shot)
+        if bad and drop_implausible:
+            rejected.append((shot.t_release, bad))
+        else:
+            out.append(shot)
+    return out, rejected
 
 
 # --------------------------------------------------------------------------
