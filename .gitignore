@@ -13,3 +13,8 @@ data/
 *.mp4
 *.mov
 shots_*.json
+
+# SPL Open Data is CC BY-NC-SA; download it, do not redistribute it here
+SPL-Open-Data/
+spl_shots.json
+spl_*.json

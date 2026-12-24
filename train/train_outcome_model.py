@@ -39,7 +39,7 @@ TIER1 = {"elbow_height", "release_angle", "hip_angle"}
 def load(paths, target="binary"):
     import numpy as np
 
-    rows, labels = [], []
+    rows, labels, groups = [], [], []
     for p in paths:
         with open(p) as fh:
             blob = json.load(fh)
@@ -52,6 +52,7 @@ def load(paths, target="binary"):
                 continue
             rows.append(feats)
             labels.append(1 if outcome == "make" else 0 if target == "binary" else outcome)
+            groups.append(s.get("participant") or s.get("shooter") or "self")
 
     if not rows:
         sys.exit(
@@ -60,7 +61,7 @@ def load(paths, target="binary"):
             "  make | short | long | left | right\n"
             "Binary mode treats anything other than 'make' as a miss."
         )
-    return np.array(rows, dtype=float), np.array(labels)
+    return np.array(rows, dtype=float), np.array(labels), np.array(groups)
 
 
 def main():
@@ -70,6 +71,10 @@ def main():
     ap.add_argument("--folds", type=int, default=5)
     ap.add_argument("--permutations", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--by-shooter", action="store_true",
+                    help="leave-one-shooter-out CV. Random folds let a model learn WHO is "
+                         "shooting rather than WHAT a good shot looks like; this tests "
+                         "whether it generalises to a shooter it has never seen.")
     args = ap.parse_args()
 
     try:
@@ -77,16 +82,17 @@ def main():
         from sklearn.linear_model import LogisticRegression
         from sklearn.ensemble import GradientBoostingClassifier
         from sklearn.dummy import DummyClassifier
-        from sklearn.model_selection import StratifiedKFold, cross_val_score, permutation_test_score
+        from sklearn.model_selection import (StratifiedKFold, LeaveOneGroupOut,
+                                             cross_val_score, permutation_test_score)
         from sklearn.pipeline import make_pipeline
         from sklearn.preprocessing import StandardScaler
     except ImportError:
         sys.exit("Missing dependencies. Run: pip install -r requirements.txt")
 
-    X, y = load(args.shots, args.target)
+    X, y, groups = load(args.shots, args.target)
     n, n_pos = len(y), int((y == 1).sum()) if args.target == "binary" else None
 
-    print(f"\n{n} labelled shots, {X.shape[1]} features")
+    print(f"\n{n} labelled shots, {X.shape[1]} features, {len(set(groups))} shooter(s)")
     if args.target == "binary":
         print(f"makes: {n_pos}  misses: {n - n_pos}  base rate: {n_pos / n:.1%}")
 
@@ -99,11 +105,22 @@ def main():
             f"    at this n means 'we could not tell', not 'form does not matter'. ***"
         )
 
-    folds = min(args.folds, n_pos or n, n - (n_pos or 0)) if args.target == "binary" else args.folds
-    if folds < 2:
-        sys.exit("Not enough shots in one of the classes to cross-validate.")
-    cv = StratifiedKFold(n_splits=folds, shuffle=True, random_state=args.seed)
     scoring = "roc_auc" if args.target == "binary" else "accuracy"
+    uniq = sorted(set(groups))
+    if args.by_shooter:
+        if len(uniq) < 2:
+            sys.exit("--by-shooter needs at least two shooters in the data.")
+        cv, cv_groups = LeaveOneGroupOut(), groups
+        label = f"leave-one-shooter-out ({len(uniq)} shooters: {', '.join(uniq)})"
+    else:
+        folds = min(args.folds, n_pos or n, n - (n_pos or 0)) if args.target == "binary" else args.folds
+        if folds < 2:
+            sys.exit("Not enough shots in one of the classes to cross-validate.")
+        cv, cv_groups = StratifiedKFold(n_splits=folds, shuffle=True, random_state=args.seed), None
+        label = f"{folds}-fold random CV"
+        if len(uniq) > 1:
+            label += "  [WARNING: mixes shooters — a model can learn WHO rather than WHAT;" \
+                     " rerun with --by-shooter]"
 
     models = {
         "baseline (majority class)": DummyClassifier(strategy="prior"),
@@ -111,11 +128,11 @@ def main():
         "gradient boosting": GradientBoostingClassifier(random_state=args.seed),
     }
 
-    print(f"\n{folds}-fold CV, metric = {scoring}")
-    print("-" * 58)
+    print(f"\n{label}, metric = {scoring}")
+    print("-" * 70)
     results = {}
     for name, model in models.items():
-        scores = cross_val_score(model, X, y, cv=cv, scoring=scoring)
+        scores = cross_val_score(model, X, y, cv=cv, groups=cv_groups, scoring=scoring)
         results[name] = scores
         print(f"  {name:<28} {scores.mean():.3f}  +/- {scores.std():.3f}")
 
@@ -124,7 +141,7 @@ def main():
     print("-" * 58)
     score, perm_scores, pvalue = permutation_test_score(
         make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)),
-        X, y, cv=cv, scoring=scoring,
+        X, y, groups=cv_groups, cv=cv, scoring=scoring,
         n_permutations=args.permutations, random_state=args.seed,
     )
     print(f"  observed {scoring}: {score:.3f}")

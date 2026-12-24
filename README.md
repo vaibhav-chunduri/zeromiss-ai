@@ -111,8 +111,10 @@ reference/curry_profile.json      The abandoned Curry profile, kept as a record
 PROVENANCE.md                     Where every number came from and why to distrust it
 src/formlib.py                    Geometry, segmentation, scoring (mirrors index.html)
 src/analyze_clip.py               Recorded video file → per-shot measurements
+src/spl_dataset.py                Loads the MLSE SPL open dataset into the same features
 train/train_outcome_model.py      The experiment: does form predict make/miss?
 tests/test_formlib.py             43 known-answer tests
+RESULTS.md                        The experiment and what it found
 ```
 
 ## Verification
@@ -158,10 +160,32 @@ thresholds are untuned guesses.
 
 ---
 
-## The experiment
+## The experiment — and its result
 
-The tool tells you how far you are from a reference. It does not prove the reference matters
-*for you*. That is what `train/train_outcome_model.py` is for.
+**Already run, on 580 labelled shots.** See [`RESULTS.md`](RESULTS.md) for the full write-up.
+
+Using the [MLSE / Sport Performance Lab open dataset](https://github.com/mlsedigital/SPL-Open-Data)
+(580 free throws, 5 shooters, 3D motion capture, every shot labelled made or missed), a model
+was trained to predict the outcome from the same six variables this tool measures:
+
+| Evaluation | AUC | p |
+|---|---|---|
+| 5-fold random CV | 0.668 | 0.003 |
+| **Leave-one-shooter-out** | **0.492** | **0.56** |
+| Within one shooter (n=210) | 0.592 | 0.060 |
+
+Random folds say the form features predict outcome at p = 0.003. **That result is an
+artifact.** Random folds put the same shooter in both training and test sets, so the model
+learns *who is shooting* — people have characteristic elbow heights, and the five shooters
+have different hit rates. Hold out an entire shooter and the signal disappears: AUC 0.492,
+marginally worse than a coin flip.
+
+The only configuration pointing anywhere is within a single shooter (0.592, p = 0.060, not
+significant). That is the argument for a tool that compares you to **yourself** rather than
+to a universal template, and it is consistent with the biomechanics literature's finding
+that optimal release conditions are individual.
+
+To run it on your own shots:
 
 ```bash
 .venv/bin/python train/train_outcome_model.py shots.json
