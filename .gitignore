@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+.pytest_cache/
+
+# Pose model weights — download with the curl command in the README
+models/*.task
+
+# Your own footage and exports. Do not commit video of people without consent.
+data/
+*.mp4
+*.mov
+shots_*.json

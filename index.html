@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shooting Form Analyzer — Curry Reference</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #161b22;
+    --panel-2: #1c2230;
+    --line: #2a3240;
+    --text: #e6edf3;
+    --dim: #8b98a9;
+    --good: #3fb950;
+    --warn: #d29922;
+    --bad: #f85149;
+    --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    padding: 14px 20px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--dim); font-size: 12px; }
+  .caveat {
+    background: #2a1f00; border-bottom: 1px solid #4a3800; color: #e3b341;
+    padding: 9px 20px; font-size: 12px;
+  }
+  .caveat b { color: #f0c674; }
+  main { display: grid; grid-template-columns: 1fr 380px; gap: 16px; padding: 16px 20px; align-items: start; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+
+  .stage { position: relative; background: #000; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .stage video, .stage canvas { display: block; width: 100%; height: auto; }
+  .stage video { visibility: hidden; position: absolute; top:0; left:0; }
+  .badge {
+    position: absolute; top: 10px; left: 10px; z-index: 5;
+    background: rgba(0,0,0,.72); border: 1px solid var(--line); border-radius: 999px;
+    padding: 5px 12px; font-size: 12px; letter-spacing: .3px;
+  }
+  .badge.live { border-color: var(--good); color: var(--good); }
+  .phase {
+    position: absolute; bottom: 10px; left: 10px; z-index: 5;
+    background: rgba(0,0,0,.72); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 12px; font-size: 12px; font-variant-numeric: tabular-nums;
+  }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--dim); margin: 0 0 10px; font-weight: 600; }
+
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 8px 14px; font-size: 13px; cursor: pointer; font-family: inherit;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; }
+  select {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 7px 10px; font-size: 13px; font-family: inherit;
+  }
+
+  table.metrics { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table.metrics th { text-align: left; font-size: 11px; color: var(--dim); font-weight: 600; padding: 4px 0; }
+  table.metrics td { padding: 5px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  table.metrics td.num { text-align: right; }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .pill.good { background: rgba(63,185,80,.15); color: var(--good); }
+  .pill.warn { background: rgba(210,153,34,.15); color: var(--warn); }
+  .pill.bad  { background: rgba(248,81,73,.15); color: var(--bad); }
+  .proxy { color: var(--dim); font-size: 10px; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; margin-left: 4px; }
+
+  ul.cues { list-style: none; padding: 0; margin: 0; }
+  ul.cues li { padding: 8px 10px; border-left: 3px solid var(--line); background: var(--panel-2); margin-bottom: 7px; border-radius: 0 5px 5px 0; font-size: 13px; }
+  ul.cues li.bad { border-left-color: var(--bad); }
+  ul.cues li.warn { border-left-color: var(--warn); }
+  ul.cues li.good { border-left-color: var(--good); }
+  ul.cues li .what { color: var(--dim); font-size: 11px; display: block; margin-top: 3px; }
+
+  .empty { color: var(--dim); font-size: 13px; font-style: italic; }
+  .readiness { font-size: 12px; color: var(--dim); }
+  .readiness .ok { color: var(--good); }
+  .readiness .no { color: var(--bad); }
+  footer { padding: 10px 20px 30px; color: var(--dim); font-size: 11px; border-top: 1px solid var(--line); margin-top: 10px; }
+  code { background: var(--panel-2); padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Shooting Form Analyzer</h1>
+  <span class="sub">2D pose &rarr; joint angles &rarr; deviation from a Stephen Curry reference profile</span>
+</header>
+
+<div class="caveat">
+  <b>Read this first.</b> No peer-reviewed measurement of Curry's release kinematics exists publicly. Every reference
+  number here is secondary or mechanically inferred &mdash; see <code>PROVENANCE.md</code>. A single camera cannot see
+  the ball, so there is no make/miss label and no validation that matching these numbers improves shooting.
+  This is a measurement tool, not coaching advice, and not medical advice.
+</div>
+
+<main>
+  <div>
+    <div class="stage">
+      <span class="badge" id="badge">camera off</span>
+      <span class="phase" id="phaseLabel">phase: &mdash;</span>
+      <video id="video" playsinline muted></video>
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <h2>Setup</h2>
+      <div class="controls">
+        <button class="primary" id="startBtn">Start camera</button>
+        <button id="stopBtn" disabled>Stop</button>
+        <select id="handSel" title="Which hand you shoot with">
+          <option value="right" selected>Right-handed</option>
+          <option value="left">Left-handed</option>
+        </select>
+        <button id="resetBtn">Clear shots</button>
+      </div>
+      <p class="readiness" id="readiness" style="margin:10px 0 0">
+        Stand <b>side-on</b> to the camera, shooting shoulder nearest the lens, full body in frame.
+      </p>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>Last shot</h2>
+      <div id="lastShot"><p class="empty">No shot detected yet.</p></div>
+    </div>
+
+    <div class="panel">
+      <h2>Corrections</h2>
+      <ul class="cues" id="cues"><li class="empty" style="border-left-color:var(--line)">Take a shot to see feedback.</li></ul>
+    </div>
+
+    <div class="panel">
+      <h2>Repeatability <span style="text-transform:none;font-weight:400">(n=<span id="nShots">0</span>)</span></h2>
+      <div id="variance"><p class="empty">Needs 3+ shots.</p></div>
+      <p style="color:var(--dim);font-size:11px;margin:10px 0 0">
+        Shown descriptively. A 2021 study of skilled shooters found release-angle variability had
+        <em>no</em> relationship to performance &mdash; low variance here is not evidence of a better shot.
+      </p>
+    </div>
+
+    <div class="panel">
+      <h2>Export</h2>
+      <div class="controls">
+        <button id="exportBtn" disabled>Download shots as JSON</button>
+      </div>
+      <p style="color:var(--dim);font-size:11px;margin:10px 0 0">
+        Feeds <code>train/</code>. Add your own make/miss labels to make this a supervised dataset.
+      </p>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Pose estimation: MediaPipe Pose Landmarker (pretrained, runs locally in your browser).
+  No video leaves this machine &mdash; there is no server and no upload.
+</footer>
+
+<script type="module">
+import { PoseLandmarker, FilesetResolver, DrawingUtils }
+  from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+/* ------------------------------------------------------------------ *
+ * Reference profile.
+ * Embedded rather than fetched so the page works from file:// (a local
+ * fetch() is blocked by CORS there). reference/curry_profile.json is the
+ * canonical copy — keep the two in sync if you edit either.
+ * ------------------------------------------------------------------ */
+const PROFILE = {
+  elbow_set_point:   { label: "Elbow at set point",   value: 90,  tol: 12, unit: "°", proxy: false,
+                       conf: "secondary, reinterpreted" },
+  elbow_release:     { label: "Elbow at release",     value: 165, tol: 15, unit: "°", proxy: false,
+                       conf: "INFERRED — not measured by any source" },
+  knee_load:         { label: "Knee at deepest load", value: 135, tol: 15, unit: "°", proxy: false,
+                       conf: "secondary, 90° convention ambiguity" },
+  load_to_release:   { label: "Load → release",       value: 0.40, tol: 0.08, unit: "s", proxy: true,
+                       conf: "secondary; Curry figure is catch→release, not load→release" },
+  forearm_release:   { label: "Forearm angle at release", value: 52, tol: 6, unit: "°", proxy: true,
+                       conf: "secondary; proxy for ball launch angle" },
+};
+
+/* BlazePose landmark indices */
+const L = {
+  nose: 0,
+  shoulder: { left: 11, right: 12 },
+  elbow:    { left: 13, right: 14 },
+  wrist:    { left: 15, right: 16 },
+  hip:      { left: 23, right: 24 },
+  knee:     { left: 25, right: 26 },
+  ankle:    { left: 27, right: 28 },
+};
+
+const video    = document.getElementById("video");
+const canvas   = document.getElementById("canvas");
+const ctx      = canvas.getContext("2d");
+const badge    = document.getElementById("badge");
+const phaseLbl = document.getElementById("phaseLabel");
+const readinessEl = document.getElementById("readiness");
+
+let landmarker = null;
+let stream = null;
+let running = false;
+let lastVideoTime = -1;
+let drawing = null;
+
+let hand = "right";
+document.getElementById("handSel").onchange = e => { hand = e.target.value; };
+
+/* Rolling frame buffer — we detect a release, then look BACKWARD to find
+ * the set point and the deepest knee flex. Searching backward from a
+ * confident event is far more robust than a forward state machine. */
+const BUFFER_SECONDS = 3.0;
+let buffer = [];
+let shots = [];
+let lastShotTime = -1e9;
+const REFRACTORY_S = 1.2;   // ignore a second "release" within this window
+
+/* ---------------------------- geometry ---------------------------- */
+
+// Included angle at vertex B, in degrees. 180 = straight.
+function angleAt(B, A, C) {
+  const v1x = A.x - B.x, v1y = A.y - B.y;
+  const v2x = C.x - B.x, v2y = C.y - B.y;
+  const m1 = Math.hypot(v1x, v1y), m2 = Math.hypot(v2x, v2y);
+  if (m1 === 0 || m2 === 0) return NaN;
+  let c = (v1x * v2x + v1y * v2y) / (m1 * m2);
+  c = Math.max(-1, Math.min(1, c));
+  return Math.acos(c) * 180 / Math.PI;
+}
+
+// Elevation of the elbow→wrist vector above horizontal. y grows downward.
+function forearmElevation(elbow, wrist) {
+  const dx = wrist.x - elbow.x, dy = wrist.y - elbow.y;
+  return Math.atan2(-dy, Math.abs(dx)) * 180 / Math.PI;
+}
+
+/* MediaPipe returns x normalised by width and y by height. Angles are only
+ * valid in a square pixel space, so convert before any trigonometry. */
+function toPixels(lm, w, h) { return { x: lm.x * w, y: lm.y * h, v: lm.visibility ?? 1 }; }
+
+function extract(landmarks, w, h) {
+  const s = hand, o = s === "right" ? "left" : "right";
+  const p = {
+    nose:     toPixels(landmarks[L.nose], w, h),
+    shoulder: toPixels(landmarks[L.shoulder[s]], w, h),
+    elbow:    toPixels(landmarks[L.elbow[s]], w, h),
+    wrist:    toPixels(landmarks[L.wrist[s]], w, h),
+    hip:      toPixels(landmarks[L.hip[s]], w, h),
+    knee:     toPixels(landmarks[L.knee[s]], w, h),
+    ankle:    toPixels(landmarks[L.ankle[s]], w, h),
+    oShoulder: toPixels(landmarks[L.shoulder[o]], w, h),
+    oHip:      toPixels(landmarks[L.hip[o]], w, h),
+  };
+  // Torso length as the scale reference — makes heights distance-invariant.
+  const scale = Math.hypot(p.shoulder.x - p.hip.x, p.shoulder.y - p.hip.y) || 1;
+  return {
+    p, scale,
+    elbow: angleAt(p.elbow, p.shoulder, p.wrist),
+    knee:  angleAt(p.knee,  p.hip,      p.ankle),
+    hip:   angleAt(p.hip,   p.shoulder, p.knee),
+    forearm: forearmElevation(p.elbow, p.wrist),
+    wristAboveShoulder: (p.shoulder.y - p.wrist.y) / scale,
+    wristAboveNose:     (p.nose.y - p.wrist.y) / scale,
+  };
+}
+
+// Key joints must be confidently visible or the frame is useless.
+function frameUsable(f) {
+  const need = [f.p.shoulder, f.p.elbow, f.p.wrist, f.p.hip, f.p.knee];
+  return need.every(j => j.v > 0.5);
+}
+
+/* ------------------------- shot detection ------------------------- */
+/* Release criterion: shooting wrist above the nose, elbow close to
+ * extension, and the wrist's upward motion has just stopped rising —
+ * i.e. the hand has reached the top of its path. */
+function detectRelease() {
+  const n = buffer.length;
+  if (n < 6) return -1;
+  const i = n - 3;                       // look slightly back so we have frames either side
+  const f = buffer[i];
+  if (!f.ok) return -1;
+  if (f.t - lastShotTime < REFRACTORY_S) return -1;
+
+  if (!(f.wristAboveNose > 0.05)) return -1;
+  if (!(f.elbow > 150)) return -1;
+
+  // vertical wrist velocity in scale-units per second, before and after
+  const prev = buffer[i - 2], next = buffer[i + 2];
+  if (!prev?.ok || !next?.ok) return -1;
+  const vBefore = (f.wristAboveNose - prev.wristAboveNose) / Math.max(1e-3, f.t - prev.t);
+  const vAfter  = (next.wristAboveNose - f.wristAboveNose) / Math.max(1e-3, next.t - f.t);
+
+  // was rising, now flat or falling → apex of the hand path
+  if (vBefore > 0.25 && vAfter <= 0.05) return i;
+  return -1;
+}
+
+function analyzeShot(releaseIdx) {
+  const rel = buffer[releaseIdx];
+
+  // Walk back to the deepest knee flexion (smallest included angle).
+  let loadIdx = releaseIdx, minKnee = Infinity;
+  for (let i = releaseIdx; i >= 0; i--) {
+    const f = buffer[i];
+    if (!f.ok) continue;
+    if (rel.t - f.t > 2.5) break;
+    if (f.knee < minKnee) { minKnee = f.knee; loadIdx = i; }
+  }
+
+  // Set point: the frame between load and release where the elbow is MOST
+  // FOLDED — that is the loaded position just before the upward push.
+  // (An earlier version used "wrist passes shoulder height", which reads the
+  // elbow mid-extension and overestimates the set angle by ~25°.)
+  let setIdx = -1, minElbow = Infinity;
+  for (let i = loadIdx; i <= releaseIdx; i++) {
+    const f = buffer[i];
+    if (!f.ok) continue;
+    if (f.elbow < minElbow) { minElbow = f.elbow; setIdx = i; }
+  }
+  const setFrame = setIdx >= 0 ? buffer[setIdx] : null;
+
+  return {
+    t: rel.t,
+    elbow_set_point: setFrame ? setFrame.elbow : NaN,
+    elbow_release:   rel.elbow,
+    knee_load:       minKnee === Infinity ? NaN : minKnee,
+    load_to_release: rel.t - buffer[loadIdx].t,
+    forearm_release: rel.forearm,
+    release_height:  rel.wristAboveNose,   // descriptive only, no reference value
+  };
+}
+
+/* --------------------------- evaluation --------------------------- */
+
+function grade(key, measured) {
+  const ref = PROFILE[key];
+  if (!ref || !isFinite(measured)) return { status: "na", dev: NaN };
+  const dev = measured - ref.value;
+  const a = Math.abs(dev);
+  let status = "good";
+  if (a > ref.tol * 2) status = "bad";
+  else if (a > ref.tol) status = "warn";
+  return { status, dev };
+}
+
+const CUES = {
+  elbow_set_point: d => d > 0
+    ? ["Elbow is opening too early at the set point.", "Measured elbow angle is wider than the 90° reference — the ball is starting further from your body."]
+    : ["Elbow is folded tighter than the reference at set point.", "Measured elbow angle is narrower than 90°."],
+  elbow_release: d => d > 0
+    ? ["Arm is hyper-extending at release.", "Elbow passed the inferred ~165° extension reference."]
+    : ["Arm is not finishing extension at release.", "Elbow stopped short of the inferred ~165° reference — commonly a short, flat shot."],
+  knee_load: d => d > 0
+    ? ["Shallow leg load.", "Knee bend is less than the reference. Less leg drive usually shows up as a flat or short release."]
+    : ["Deeper leg load than the reference.", "Not necessarily wrong — deep loads are individual — but it diverges from this profile."],
+  load_to_release: d => d > 0
+    ? ["Release is slower than the reference.", "Time from deepest knee flex to release exceeds 0.40 s. Note the Curry figure is catch→release, so this comparison is not apples to apples."]
+    : ["Release is faster than the reference.", "Faster than 0.40 s from load to release."],
+  forearm_release: d => d > 0
+    ? ["Forearm is steeper than the reference at release.", "Proxy measure — this is forearm orientation, not the ball's launch angle."]
+    : ["Forearm is flatter than the reference at release.", "Proxy measure. A flat forearm often accompanies a flat shot, but this camera cannot see the ball."],
+};
+
+function renderShot(shot) {
+  const rows = Object.keys(PROFILE).map(k => {
+    const ref = PROFILE[k];
+    const m = shot[k];
+    const g = grade(k, m);
+    const fmt = v => isFinite(v) ? (ref.unit === "s" ? v.toFixed(2) : v.toFixed(0)) : "—";
+    const pill = g.status === "na"
+      ? `<span class="pill">n/a</span>`
+      : `<span class="pill ${g.status}">${g.dev > 0 ? "+" : ""}${ref.unit === "s" ? g.dev.toFixed(2) : g.dev.toFixed(0)}</span>`;
+    return `<tr>
+      <td>${ref.label}${ref.proxy ? '<span class="proxy" title="Proxy — this camera cannot measure the true quantity">proxy</span>' : ""}</td>
+      <td class="num">${fmt(m)}${ref.unit}</td>
+      <td class="num" style="color:var(--dim)">${fmt(ref.value)}${ref.unit}</td>
+      <td class="num">${pill}</td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("lastShot").innerHTML = `
+    <table class="metrics">
+      <tr><th>Metric</th><th class="num">You</th><th class="num">Ref</th><th class="num">Δ</th></tr>
+      ${rows}
+    </table>
+    <p style="color:var(--dim);font-size:11px;margin:10px 0 0">
+      Release height above nose: ${isFinite(shot.release_height) ? shot.release_height.toFixed(2) : "—"} torso-lengths
+      (descriptive — no credible reference value exists).
+    </p>`;
+
+  const cues = Object.keys(PROFILE)
+    .map(k => ({ k, g: grade(k, shot[k]) }))
+    .filter(x => x.g.status === "warn" || x.g.status === "bad")
+    .sort((a, b) => (b.g.status === "bad") - (a.g.status === "bad"))
+    .map(({ k, g }) => {
+      const [msg, why] = CUES[k](g.dev);
+      return `<li class="${g.status}">${msg}<span class="what">${why}</span></li>`;
+    });
+
+  document.getElementById("cues").innerHTML = cues.length
+    ? cues.join("")
+    : `<li class="good">Every measured value is within tolerance of the reference profile.<span class="what">That means it matches these specific published figures — not that the shot is good.</span></li>`;
+}
+
+function renderVariance() {
+  document.getElementById("nShots").textContent = shots.length;
+  const box = document.getElementById("variance");
+  if (shots.length < 3) { box.innerHTML = `<p class="empty">Needs 3+ shots.</p>`; return; }
+  const rows = Object.keys(PROFILE).map(k => {
+    const ref = PROFILE[k];
+    const vals = shots.map(s => s[k]).filter(isFinite);
+    if (vals.length < 3) return "";
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / (vals.length - 1));
+    const f = v => ref.unit === "s" ? v.toFixed(2) : v.toFixed(1);
+    return `<tr><td>${ref.label}</td><td class="num">${f(mean)}${ref.unit}</td><td class="num">±${f(sd)}</td></tr>`;
+  }).join("");
+  box.innerHTML = `<table class="metrics">
+    <tr><th>Metric</th><th class="num">Mean</th><th class="num">SD</th></tr>${rows}</table>`;
+}
+
+/* ------------------------------ loop ------------------------------ */
+
+async function init() {
+  badge.textContent = "loading model…";
+  const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+  );
+  landmarker = await PoseLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+      delegate: "GPU",
+    },
+    runningMode: "VIDEO",
+    numPoses: 1,
+    minPoseDetectionConfidence: 0.5,
+    minPosePresenceConfidence: 0.5,
+    minTrackingConfidence: 0.5,
+  });
+  drawing = new DrawingUtils(ctx);
+}
+
+async function start() {
+  document.getElementById("startBtn").disabled = true;
+  try {
+    if (!landmarker) await init();
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+      audio: false,
+    });
+    video.srcObject = stream;
+    await video.play();
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    running = true;
+    badge.textContent = "live";
+    badge.classList.add("live");
+    document.getElementById("stopBtn").disabled = false;
+    requestAnimationFrame(loop);
+  } catch (err) {
+    badge.textContent = "camera blocked";
+    readinessEl.innerHTML = `<span class="no">Could not start the camera: ${err.message}</span>`;
+    document.getElementById("startBtn").disabled = false;
+  }
+}
+
+function stop() {
+  running = false;
+  stream?.getTracks().forEach(t => t.stop());
+  badge.textContent = "camera off";
+  badge.classList.remove("live");
+  document.getElementById("startBtn").disabled = false;
+  document.getElementById("stopBtn").disabled = true;
+}
+
+function loop() {
+  if (!running) return;
+  const now = performance.now();
+  if (video.currentTime !== lastVideoTime) {
+    lastVideoTime = video.currentTime;
+    const res = landmarker.detectForVideo(video, now);
+
+    ctx.save();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    if (res.landmarks?.length) {
+      const lms = res.landmarks[0];
+      drawing.drawConnectors(lms, PoseLandmarker.POSE_CONNECTIONS, { color: "#58a6ff", lineWidth: 3 });
+      drawing.drawLandmarks(lms, { color: "#e6edf3", radius: 3 });
+
+      const f = extract(lms, canvas.width, canvas.height);
+      f.t = now / 1000;
+      f.ok = frameUsable(f);
+
+      buffer.push(f);
+      while (buffer.length && f.t - buffer[0].t > BUFFER_SECONDS) buffer.shift();
+
+      readinessEl.innerHTML = f.ok
+        ? `<span class="ok">Tracking ${hand} side — ready.</span> Keep your whole body in frame.`
+        : `<span class="no">Key joints not clearly visible.</span> Step back and turn side-on.`;
+
+      phaseLbl.textContent =
+        `elbow ${isFinite(f.elbow) ? f.elbow.toFixed(0) : "—"}°  ·  ` +
+        `knee ${isFinite(f.knee) ? f.knee.toFixed(0) : "—"}°  ·  ` +
+        `forearm ${isFinite(f.forearm) ? f.forearm.toFixed(0) : "—"}°`;
+
+      const idx = detectRelease();
+      if (idx >= 0) {
+        lastShotTime = buffer[idx].t;
+        const shot = analyzeShot(idx);
+        shots.push(shot);
+        renderShot(shot);
+        renderVariance();
+        document.getElementById("exportBtn").disabled = false;
+        badge.textContent = `shot ${shots.length} captured`;
+        setTimeout(() => { if (running) badge.textContent = "live"; }, 1400);
+      }
+    } else {
+      readinessEl.innerHTML = `<span class="no">No person detected.</span> Step into frame.`;
+    }
+    ctx.restore();
+  }
+  requestAnimationFrame(loop);
+}
+
+document.getElementById("startBtn").onclick = start;
+document.getElementById("stopBtn").onclick = stop;
+document.getElementById("resetBtn").onclick = () => {
+  shots = []; buffer = []; lastShotTime = -1e9;
+  document.getElementById("lastShot").innerHTML = `<p class="empty">No shot detected yet.</p>`;
+  document.getElementById("cues").innerHTML = `<li class="empty" style="border-left-color:var(--line)">Take a shot to see feedback.</li>`;
+  document.getElementById("exportBtn").disabled = true;
+  renderVariance();
+};
+document.getElementById("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify({
+    exported: new Date().toISOString(),
+    hand,
+    profile: PROFILE,
+    note: "outcome field is null — a single camera cannot see the ball. Label makes/misses by hand to build a supervised dataset.",
+    shots: shots.map(s => ({ ...s, outcome: null })),
+  }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `shots_${Date.now()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+</script>
+</body>
+</html>

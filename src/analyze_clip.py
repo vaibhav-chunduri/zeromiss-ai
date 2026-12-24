@@ -1,0 +1,175 @@
+"""
+Offline pipeline: a video file of someone shooting -> per-shot measurements.
+
+Use this on footage you have the right to use: video you recorded yourself.
+Do not point it at scraped broadcast footage. Beyond the copyright problem,
+broadcast video is bad input -- moving cameras, zoom changes, defenders
+occluding the shooter, and heavy compression all wreck 2D pose estimation.
+
+STATUS: UNTESTED. No Python interpreter was available where this was written.
+Run `python -m pytest tests/` before trusting any output.
+
+Usage:
+    python src/analyze_clip.py clip.mp4 --hand right --out shots.json
+    python src/analyze_clip.py clip.mp4 --overlay annotated.mp4
+"""
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
+
+from formlib import frame_from_landmarks, segment, deviations, load_profile  # noqa: E402
+
+MODEL_URL = (
+    "https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
+    "pose_landmarker_full/float16/1/pose_landmarker_full.task"
+)
+
+
+def _require(mod, pip_name=None):
+    try:
+        return __import__(mod)
+    except ImportError:
+        sys.exit(
+            f"Missing dependency '{mod}'. Install with:\n"
+            f"    pip install -r requirements.txt\n"
+            f"(needs {pip_name or mod})"
+        )
+
+
+def analyze(video_path, hand="right", model_path="models/pose_landmarker_full.task",
+            overlay_path=None):
+    cv2 = _require("cv2", "opencv-python")
+    _require("mediapipe")
+    import mediapipe as mp
+    from mediapipe.tasks import python as mp_python
+    from mediapipe.tasks.python import vision as mp_vision
+
+    if not os.path.exists(model_path):
+        sys.exit(
+            f"Pose model not found at {model_path}\n"
+            f"Download it once with:\n"
+            f"    mkdir -p models && curl -L -o {model_path} {MODEL_URL}"
+        )
+
+    landmarker = mp_vision.PoseLandmarker.create_from_options(
+        mp_vision.PoseLandmarkerOptions(
+            base_options=mp_python.BaseOptions(model_asset_path=model_path),
+            running_mode=mp_vision.RunningMode.VIDEO,
+            num_poses=1,
+        )
+    )
+
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        sys.exit(f"Could not open video: {video_path}")
+
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+    if fps < 50:
+        print(
+            f"WARNING: {fps:.0f} fps. A release lasts a few hundred milliseconds, so "
+            f"below ~50 fps the release frame is coarsely localised and load_to_release "
+            f"carries roughly +/-{1000 / fps:.0f} ms of quantisation error alone.",
+            file=sys.stderr,
+        )
+
+    writer = None
+    if overlay_path:
+        writer = cv2.VideoWriter(
+            overlay_path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height)
+        )
+
+    frames, n_raw, n_dropped = [], 0, 0
+    while True:
+        ok, bgr = cap.read()
+        if not ok:
+            break
+        t = n_raw / fps
+        n_raw += 1
+
+        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+        result = landmarker.detect_for_video(mp_image, int(t * 1000))
+
+        if not result.pose_landmarks:
+            n_dropped += 1
+            if writer:
+                writer.write(bgr)
+            continue
+
+        lms = result.pose_landmarks[0]
+        frames.append(frame_from_landmarks(lms, t, width, height, hand=hand))
+
+        if writer:
+            for lm in lms:
+                cv2.circle(bgr, (int(lm.x * width), int(lm.y * height)), 3, (255, 200, 90), -1)
+            writer.write(bgr)
+
+    cap.release()
+    if writer:
+        writer.release()
+
+    shots = segment(frames)
+    return {
+        "video": os.path.basename(video_path),
+        "fps": fps,
+        "frames_read": n_raw,
+        "frames_with_pose": len(frames),
+        "frames_pose_dropped": n_dropped,
+        "hand": hand,
+        "shots": [dataclasses.asdict(s) for s in shots],
+    }, shots
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("video")
+    ap.add_argument("--hand", choices=["left", "right"], default="right")
+    ap.add_argument("--model", default="models/pose_landmarker_full.task")
+    ap.add_argument("--out", default=None, help="write shots to this JSON file")
+    ap.add_argument("--overlay", default=None, help="write an annotated video here")
+    ap.add_argument("--profile", default="reference/curry_profile.json")
+    args = ap.parse_args()
+
+    report, shots = analyze(args.video, args.hand, args.model, args.overlay)
+
+    pose_rate = report["frames_with_pose"] / max(1, report["frames_read"])
+    print(f"\n{report['video']}  {report['fps']:.0f} fps  "
+          f"pose found in {pose_rate:.0%} of frames")
+    if pose_rate < 0.85:
+        print("WARNING: pose dropped on >15% of frames. Measurements are unreliable. "
+              "Check lighting, framing, and that the whole body is visible.")
+    print(f"{len(shots)} shot(s) detected\n")
+
+    profile = load_profile(args.profile)
+    for i, shot in enumerate(shots, 1):
+        print(f"--- shot {i}  (t={shot.t_release:.2f}s) ---")
+        for feat, d in deviations(shot, profile).items():
+            if d["status"] == "na":
+                print(f"  {feat:<18} --")
+                continue
+            flag = {"good": "ok ", "warn": "~  ", "bad": "!! "}[d["status"]]
+            proxy = "  [proxy]" if d["is_proxy"] else ""
+            print(f"  {flag}{feat:<18} {d['measured']:7.2f}  "
+                  f"ref {d['reference']:6.2f}  d={d['deviation']:+7.2f}{proxy}")
+        print()
+
+    if args.out:
+        with open(args.out, "w") as fh:
+            json.dump(report, fh, indent=2)
+        print(f"wrote {args.out}")
+        print("Add an \"outcome\" to each shot by hand (make/short/long/left/right) "
+              "to turn this into a supervised dataset.")
+
+
+if __name__ == "__main__":
+    main()

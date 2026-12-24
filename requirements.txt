@@ -1,0 +1,14 @@
+# Offline clip pipeline (src/analyze_clip.py)
+mediapipe>=0.10.9
+opencv-python>=4.8.0
+numpy>=1.24.0
+
+# Experiment (train/train_outcome_model.py)
+scikit-learn>=1.3.0
+
+# Tests
+pytest>=7.4.0
+
+# The browser tool (index.html) needs NONE of this. It loads MediaPipe from a
+# CDN and runs entirely client-side. Only install these if you want to process
+# recorded video files or run the outcome experiment.
