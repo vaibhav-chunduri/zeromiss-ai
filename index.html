@@ -95,6 +95,23 @@
   .muted{color:var(--ink-faint)}
   .miss{color:var(--ink-faint);font-size:10.5px;font-style:italic;font-family:var(--sans)}
 
+  ul.checks{list-style:none;margin:0 0 12px;padding:0}
+  ul.checks li{display:flex;align-items:center;gap:11px;padding:11px 0;border-top:1px solid var(--rule);font-size:14.5px}
+  ul.checks li:first-child{border-top:none}
+  ul.checks li .nm{flex:1}
+  ul.checks li .vd{font-size:12.5px;font-weight:600;border-radius:999px;padding:4px 12px;white-space:nowrap}
+  ul.checks li .vd.good{color:#9ccb82;background:rgba(106,156,82,.16)}
+  ul.checks li .vd.warn{color:#e0b154;background:rgba(196,144,47,.16)}
+  ul.checks li .vd.bad{color:#d98a80;background:rgba(191,74,60,.16)}
+  ul.checks li .vd.na{color:var(--ink-faint);background:transparent;font-weight:400;font-style:italic}
+  ul.checks li .big{width:11px;height:11px;border-radius:50%;background:var(--ink-faint);flex:none}
+  ul.checks li .big.good{background:var(--good)}
+  ul.checks li .big.warn{background:var(--warn)}
+  ul.checks li .big.bad{background:var(--bad)}
+  button.linkish{background:none;border:none;border-radius:0;padding:0;font-size:12.5px;
+    color:var(--ink-faint);text-decoration:underline;text-underline-offset:3px}
+  button.linkish:hover{background:none;color:var(--ink-dim);border:none}
+  #nums{margin-top:12px}
   ol.cues{list-style:none;margin:0;padding:0;counter-reset:c}
   ol.cues li{padding:11px 0 11px 15px;border-left:2px solid var(--rule);margin-bottom:9px;font-size:13.5px}
   ol.cues li.bad{border-left-color:var(--bad)}
@@ -169,16 +186,20 @@
 
   <aside class="side-col">
     <div class="block">
-      <h2>Your numbers <span class="n" id="hdrMode">live</span></h2>
-      <table id="tbl">
-        <thead><tr><th>What</th><th>You</th><th>Aim&nbsp;for</th><th>Range</th></tr></thead>
-        <tbody id="tblBody"></tbody>
-      </table>
+      <h2>Fix this</h2>
+      <ol class="cues" id="cues"><li class="empty" style="border-left-color:var(--rule)">Start the camera and stand in frame.</li></ol>
     </div>
 
     <div class="block">
-      <h2>Fix this</h2>
-      <ol class="cues" id="cues"><li class="empty" style="border-left-color:var(--rule)">Start the camera and stand in frame.</li></ol>
+      <h2>How you're doing <span class="n" id="hdrMode">live</span></h2>
+      <ul class="checks" id="checks"><li><span class="big"></span><span class="nm empty">Nothing to show yet.</span></li></ul>
+      <button class="linkish" id="btnNums" aria-expanded="false">Show the numbers</button>
+      <div id="nums" hidden>
+        <table id="tbl">
+          <thead><tr><th>What</th><th>You</th><th>Aim&nbsp;for</th><th>Range</th></tr></thead>
+          <tbody id="tblBody"></tbody>
+        </table>
+      </div>
     </div>
 
     <div class="block">
@@ -212,32 +233,32 @@ const REF = {
 };
 
 const META = {
-  elbow_height:   {label:"Elbow height",  unit:"",    dp:3, tier1:true,  phase:"prep",
+  elbow_height:   {label:"Elbow height", plain:"Where your elbow starts",  unit:"",    dp:3, tier1:true,  phase:"prep",
     low:"Set the ball higher before you push.",
     lowWhy:"Of everything measured, this was the best warning sign of a miss.",
     high:"Elbow starts higher than the players measured.",
     highWhy:"Higher went with more makes, so this is fine."},
-  release_angle:  {label:"Release angle", unit:"°",   dp:1, tier1:true,  phase:"rel",
+  release_angle:  {label:"Release angle", plain:"Arc on your shot", unit:"°",   dp:1, tier1:true,  phase:"rel",
     low:"Your shot is flat. Finish higher.",
     lowWhy:"Shots that went in came off at a steeper angle.",
     high:"Your shot comes off steeper than theirs.",
     highWhy:"Steeper than the players measured."},
-  hip_angle:      {label:"Hip angle",     unit:"°",   dp:1, tier1:true,  phase:"prep",
+  hip_angle:      {label:"Hip angle", plain:"Standing tall",     unit:"°",   dp:1, tier1:true,  phase:"prep",
     low:"You are folding forward at the waist. Stay taller.",
     lowWhy:"Players stood taller on the shots that went in.",
     high:"You are standing taller than they did.",
     highWhy:"Taller than the players measured."},
-  knee_angle:     {label:"Knee angle",    unit:"°",   dp:1, tier1:false, phase:"prep",
+  knee_angle:     {label:"Knee angle", plain:"Knee bend",    unit:"°",   dp:1, tier1:false, phase:"prep",
     low:"Dipping deeper than the players measured.",
     lowWhy:"Knee bend made no difference to makes. Looks only.",
     high:"Less dip than the players measured.",
     highWhy:"Knee bend made no difference to makes. Looks only."},
-  elbow_angle:    {label:"Elbow angle",   unit:"°",   dp:1, tier1:false, phase:"prep",
+  elbow_angle:    {label:"Elbow angle", plain:"Elbow bend",   unit:"°",   dp:1, tier1:false, phase:"prep",
     low:"Elbow more folded than the players measured.",
     lowWhy:"No effect on makes. Fun fact: pros sit nearer 60°, not the 90° everyone teaches.",
     high:"Elbow more open than the players measured.",
     highWhy:"No effect on makes. Fun fact: pros sit nearer 60°, not the 90° everyone teaches."},
-  release_height: {label:"Release height",unit:"",    dp:3, tier1:false, phase:"rel",
+  release_height: {label:"Release height", plain:"How high you let go",unit:"",    dp:3, tier1:false, phase:"rel",
     low:"Letting go lower than the players measured.",
     lowWhy:"Mostly about how tall you are and how high you jump.",
     high:"Letting go higher than the players measured.",
@@ -256,6 +277,7 @@ const video=document.getElementById("video"), canvas=document.getElementById("ca
 const chipState=document.getElementById("chipState"), chipLive=document.getElementById("chipLive");
 const statusEl=document.getElementById("status"), tblBody=document.getElementById("tblBody");
 const cuesEl=document.getElementById("cues"), logEl=document.getElementById("log");
+const checksEl=document.getElementById("checks");
 const hdrMode=document.getElementById("hdrMode"), hdrN=document.getElementById("hdrN");
 
 let landmarker=null, stream=null, running=false, lastT=-1, draw=null;
@@ -405,6 +427,23 @@ function jointStatus(src){
 }
 
 /* ── rendering ──────────────────────────────────────────────── */
+const VERDICT={good:"Good",warn:"Close",bad:"Fix this"};
+
+function renderChecks(src,isFrozen){
+  hdrMode.textContent = isFrozen ? `shot ${shots.length}` : "live";
+  const keys = isFrozen ? ORDER : PREP;   // before a shot, only the standing pose can be judged
+  checksEl.innerHTML = keys.map(k=>{
+    const m=META[k], {s:st}=grade(k,src?.[k]);
+    const waiting = st==="na"
+      ? ((k==="elbow_height"||k==="release_height") ? "stand still first"
+         : k==="knee_angle" ? "legs hidden"
+         : k==="hip_angle"  ? "hips hidden" : "waiting")
+      : VERDICT[st];
+    return `<li><span class="big ${st}"></span><span class="nm">${m.plain}</span>
+      <span class="vd ${st}">${waiting}</span></li>`;
+  }).join("");
+}
+
 function renderTable(src,isFrozen){
   hdrMode.textContent = isFrozen ? `shot ${shots.length}` : "live";
   tblBody.innerHTML = ORDER.map(k=>{
@@ -433,7 +472,7 @@ function renderCues(src,isFrozen){
     .map(({k,g})=>{
       const m=META[k], lo=g.z<0;
       return `<li class="${g.s}">${lo?m.low:m.high}
-        <span class="m">${lo?m.lowWhy:m.highWhy}<br><b>${(g.z>0?"+":"")+g.z.toFixed(1)} SD away</b></span></li>`;
+        <span class="m">${lo?m.lowWhy:m.highWhy}</span></li>`;
     });
   cuesEl.innerHTML = items.length ? items.join("")
     : `<li class="good">Looking good &mdash; everything is in range.
@@ -540,6 +579,7 @@ function loop(){
 
       const frozen = now<frozenUntil && frozenShot;
       drawJoints(f, jointStatus(frozen?frozenShot:f));
+      renderChecks(frozen?frozenShot:f, !!frozen);
       renderTable(frozen?frozenShot:f, !!frozen);
       renderCues (frozen?frozenShot:f, !!frozen);
 
@@ -613,6 +653,16 @@ document.getElementById("btnExport").onclick=()=>{
 };
 
 renderTable(null,false); renderLog();
+
+/* the numbers are there for anyone who wants them, folded away by default */
+const btnNums=document.getElementById("btnNums"), numsEl=document.getElementById("nums");
+btnNums.onclick=()=>{
+  const open = numsEl.hasAttribute("hidden");
+  if(open) numsEl.removeAttribute("hidden"); else numsEl.setAttribute("hidden","");
+  btnNums.textContent = open ? "Hide the numbers" : "Show the numbers";
+  btnNums.setAttribute("aria-expanded", String(open));
+};
+
 </script>
 </body>
 </html>
