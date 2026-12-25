@@ -107,10 +107,7 @@
   .log div{padding:4px 0;border-top:1px solid var(--rule);display:flex;justify-content:space-between;gap:10px}
 
   .empty{color:var(--ink-faint);font-size:13px;font-style:italic}
-  footer{border-top:1px solid var(--rule);padding:20px 34px 40px;color:var(--ink-faint);font-size:11.5px;max-width:92ch}
-  footer a{color:var(--ink-dim)}
-  footer p{margin:0 0 7px}
-  kbd{font-family:var(--mono);font-size:11px;color:var(--ink-dim)}
+  kbd{font-family:var(--mono);font-size:11.5px;color:var(--ink-dim)}
 </style>
 </head>
 <body>
@@ -190,19 +187,6 @@
     </div>
   </aside>
 </div>
-
-<footer>
-  <p><b>Where the targets come from.</b> Two 2022 studies by Cabarkapa et al. measuring
-  real players with a side-on camera, same as this tool &mdash; 10 pros over 150 shots, and
-  29 players over 580 shots comparing makes with misses.
-  <a href="https://doi.org/10.3390/jfmk7040078">Study 1</a> &middot;
-  <a href="https://doi.org/10.3390/biomechanics2030028">Study 2</a></p>
-  <p><b>Worth knowing.</b> Matching these numbers makes you look like the players in those
-  studies. Nobody has shown it makes you shoot better. A webcam is also rougher than lab
-  equipment, so treat small differences as noise. This is not coaching or medical advice.
-  Every caveat is written up in <kbd>PROVENANCE.md</kbd>.</p>
-  <p>Body tracking by MediaPipe Pose Landmarker (Google).</p>
-</footer>
 
 <script type="module">
 import { PoseLandmarker, FilesetResolver, DrawingUtils }
