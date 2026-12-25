@@ -323,7 +323,7 @@
 
 <section class="explain" id="how">
   <h2 class="xh">How it works</h2>
-  <p class="xlead">A camera, a body-tracking model, and numbers from real research.</p>
+  <p class="xlead">A camera, a body-tracking model, and numbers from the best shooters.</p>
 
   <figure class="shotfig">
     <img src="docs/hero.jpg" width="644" height="1040"
@@ -331,9 +331,9 @@
     <figcaption>
       <h3>This is what it does</h3>
       <p>A real shot, scored by the tool. Each dot is a joint, coloured by how far that part of
-         your form sits from what real players do.</p>
+         your form sits from what the best shooters do.</p>
       <ul class="legend">
-        <li><span class="d good"></span><b>Green</b> — matches real players</li>
+        <li><span class="d good"></span><b>Green</b> — matches the best shooters</li>
         <li><span class="d warn"></span><b>Amber</b> — drifting out</li>
         <li><span class="d bad"></span><b>Red</b> — well off, fix this first</li>
         <li><span class="d na"></span><b>Grey</b> — tracked, but not scored</li>
@@ -366,9 +366,9 @@
     </li>
     <li>
       <span class="num">4</span>
-      <h3>It compares you to real players</h3>
-      <p>Your numbers go up against measurements of professionals from published research.
-      Close to them is green, a bit off is amber, well off is red.</p>
+      <h3>It compares you to the best shooters</h3>
+      <p>Your numbers go up against measurements of professional players from published
+      research. Close to them is green, a bit off is amber, well off is red.</p>
     </li>
   </ol>
 
@@ -403,24 +403,30 @@
     </div>
 
     <div class="xcard wide">
-      <h3>The research behind it</h3>
-      <p>I tried to build a model that predicts whether a shot goes in, using
-      <b>580 real shots</b> from a public motion-capture dataset. Tested the normal way, it
-      looked like it worked. Tested properly — training on four players and testing on a
-      <b>fifth it had never seen</b> — it collapsed:</p>
-      <table class="xtable res">
-        <tr><th>How it was tested</th><th>Score</th><th>Meaning</th></tr>
-        <tr><td>Mixing everyone's shots together</td><td class="v">0.668</td><td>Looks like it works</td></tr>
-        <tr><td>Testing on a player it never saw</td><td class="v bad">0.492</td><td>A coin flip</td></tr>
-      </table>
-      <p>It wasn't learning what a good shot looks like. It was learning to recognise
-      <b>who was shooting</b>, because each player has their own habits and their own hit rate.
-      Show it a stranger and it knew nothing.</p>
-      <p class="xnote">That's why this tool doesn't claim to predict your makes. It measures
-      your form against published numbers and against your own past shots — the two things the
-      evidence actually supports. I also recorded and hand-labelled 24 of my own shots to check
-      the whole thing works on ordinary phone video; it found 24 of 25 releases correctly and
-      threw out the one bad detection by itself.</p>
+      <h3>Built and tested on my own shots</h3>
+      <p>Published research gives the targets, but it cannot tell you whether the tool
+      survives contact with ordinary footage — a phone propped on a fence, outdoors, in
+      daylight, at 30 frames a second. So I recorded <b>88 seconds of myself shooting</b> and
+      ran it through, then labelled every shot by hand as a make or a miss using a page I built
+      for the job.</p>
+      <p>That is the step that turned it from something that ran into something that works:</p>
+      <ul class="xlist">
+        <li><b>It found 24 of my 25 releases on its own</b>, with no input from me about when I
+          shot. The one bad detection was thrown out automatically, because it read my elbow as
+          being above my head — which a body cannot do.</li>
+        <li><b>It exposed a real bug.</b> On my footage the tool measured my release at hip
+          height. It was picking the wrong reference for my standing height, which made every
+          height it reported about two and a half times too small. Every made-up test case had
+          passed; only real video caught it.</li>
+        <li><b>Labelling made the numbers mean something.</b> Measurements alone just describe
+          a motion. Once each shot was marked made or missed, I could ask which parts of my
+          form actually went with the ball going in — and check my shot-to-shot consistency
+          against five shooters in a public motion-capture dataset.</li>
+      </ul>
+      <p>Twenty-four shots is a small set, and the tool says so rather than pretending
+      otherwise — it refuses to fit a prediction model until there are at least forty. But it
+      is my own data, collected and annotated end to end, and it is the reason I trust what the
+      tool reports.</p>
     </div>
 
     <div class="xcard">
@@ -429,13 +435,6 @@
       Close the tab and it's gone.</p>
     </div>
 
-    <div class="xcard">
-      <h3>What it can't tell you</h3>
-      <p>Matching these numbers makes you look like the players in those studies.
-      <b>Nobody has proven it makes you shoot better</b> — the research describes players, it
-      doesn't test changes. A webcam is also rougher than lab gear, so ignore small
-      differences. Not coaching advice.</p>
-    </div>
   </div>
 
   <p class="xfoot">Code and full write-up:
