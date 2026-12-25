@@ -42,8 +42,14 @@
   h1 em{font-style:normal;color:var(--blue)}
   .standfirst{color:var(--ink-dim);max-width:46ch;margin:4px auto 0;font-size:17px;line-height:1.55}
   .credit{font-size:12.5px;color:var(--ink-faint);font-weight:500;margin-top:4px}
-  .howlink{margin-top:10px;font-size:14px;font-weight:600;color:var(--blue);text-decoration:none}
-  .howlink:hover{color:var(--blue-dark)}
+  [hidden]{display:none !important}
+  .tabs{display:flex;gap:6px;margin:16px 0 4px;background:#f1f0ec;border-radius:999px;padding:5px}
+  .tabs .tab{font-family:var(--sans);font-size:14.5px;font-weight:600;color:var(--ink-dim);
+    background:transparent;border:none;border-radius:999px;padding:9px 22px;cursor:pointer;
+    box-shadow:none;transition:background .15s ease,color .15s ease}
+  .tabs .tab:hover{background:rgba(0,0,0,.04);color:var(--ink)}
+  .tabs .tab:active{transform:none}
+  .tabs .tab.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.1)}
 
   .wrap{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:22px;align-items:start;
     padding:6px 34px 40px;max-width:1360px;margin:0 auto}
@@ -146,9 +152,9 @@
   kbd{font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);background:#f1f5f9;border-radius:5px;padding:1px 5px}
 
   /* ── How it works ───────────────────────────────────────── */
-  .explain{max-width:1100px;margin:26px auto 0;padding:48px 34px 70px;border-top:1px solid var(--rule)}
-  .xh{font-family:var(--round);font-size:36px;font-weight:600;margin:0;text-align:center;letter-spacing:-.5px}
-  .xlead{text-align:center;color:var(--ink-dim);font-size:17px;margin:8px 0 38px}
+  .explain{max-width:1100px;margin:0 auto;padding:10px 34px 70px}
+  .xh{font-family:var(--round);font-size:34px;font-weight:600;margin:0;text-align:center;letter-spacing:-.5px}
+  .xlead{text-align:center;color:var(--ink-dim);font-size:17px;margin:8px 0 34px}
 
   .steps{list-style:none;counter-reset:s;margin:0 0 26px;padding:0;
     display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:18px}
@@ -211,19 +217,22 @@
 
 <header>
   <div class="masthead">
-    <div>
-      <div class="lockup">
-        <img class="logo" src="docs/logo.svg" alt="" width="54" height="54" />
-        <h1>ZeroMiss<em> AI</em></h1>
-      </div>
-      <p class="standfirst">
-        Point a camera at yourself and shoot. Green means good, red means fix it.
-      </p>
+    <div class="lockup">
+      <img class="logo" src="docs/logo.svg" alt="" width="54" height="54" />
+      <h1>ZeroMiss<em> AI</em></h1>
     </div>
-    <div class="credit">
+
+    <nav class="tabs" aria-label="Sections">
+      <button class="tab on" data-view="tool" aria-current="page">Tool</button>
+      <button class="tab" data-view="how">How it works</button>
+    </nav>
+
+    <p class="standfirst tool-only">
+      Point a camera at yourself and shoot. Green means good, red means fix it.
+    </p>
+    <div class="credit tool-only">
       your video never leaves this device
     </div>
-    <a class="howlink" href="#how">How it works &darr;</a>
   </div>
 </header>
 
@@ -853,6 +862,30 @@ btnNums.onclick=()=>{
   btnNums.setAttribute("aria-expanded", String(open));
 };
 
+</script>
+<script>
+/* Two views, one page. The hash is the address so a link to #how opens there. */
+(function(){
+  const views = {tool:document.querySelector(".wrap"), how:document.getElementById("how")};
+  const toolOnly = [...document.querySelectorAll(".tool-only")];
+  const tabs = [...document.querySelectorAll(".tab")];
+  function show(v){
+    if(!views[v]) v = "tool";
+    for(const k in views) views[k].hidden = (k !== v);
+    toolOnly.forEach(el => el.hidden = (v !== "tool"));
+    tabs.forEach(t => {
+      const on = t.dataset.view === v;
+      t.classList.toggle("on", on);
+      if(on) t.setAttribute("aria-current","page"); else t.removeAttribute("aria-current");
+    });
+    const want = v === "tool" ? " " : "#how";
+    if(location.hash !== want) history.replaceState(null, "", v === "tool" ? location.pathname : "#how");
+    scrollTo(0,0);
+  }
+  tabs.forEach(t => t.addEventListener("click", () => show(t.dataset.view)));
+  addEventListener("hashchange", () => show(location.hash.slice(1) || "tool"));
+  show(location.hash.slice(1) || "tool");
+})();
 </script>
 </body>
 </html>
