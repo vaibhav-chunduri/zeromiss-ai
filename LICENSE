@@ -1,0 +1,43 @@
+MIT License
+
+Copyright (c) 2026 Vaibhav
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+THIS LICENSE COVERS THE CODE IN THIS REPOSITORY ONLY.
+
+Third-party material used by this project is NOT covered by the MIT license
+above and is NOT redistributed here:
+
+  MLSE / Sport Performance Lab SPL Open Data
+      https://github.com/mlsedigital/SPL-Open-Data
+      CC BY-NC-SA 4.0, with an added clause requiring a paid licence for
+      commercial use and barring use by people associated with professional
+      sports organisations or financial analysis firms.
+      Download it yourself; this repository excludes it via .gitignore.
+
+  MediaPipe Pose Landmarker model weights (Google)
+      Apache License 2.0. Fetched at runtime from Google's servers by the
+      browser tool, and downloaded separately for the Python scripts.
+
+  Published reference values in reference/shooting_reference.json
+      Numerical means and standard deviations reported in Cabarkapa et al.
+      (2022), J Funct Morphol Kinesiol 7(4):78 and related work. Cited as
+      facts with attribution; the papers themselves are not redistributed.

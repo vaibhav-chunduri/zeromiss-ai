@@ -7,6 +7,11 @@ real time, and the panel tells you which thing to fix first.
 Runs entirely in your browser. No upload, no server, no account — the video never leaves the
 machine.
 
+**[Try it live](https://USERNAME.github.io/shot-lab/)** — needs a webcam; nothing is uploaded.
+
+![The interface: live measurements against published reference values, and a ranked list of
+what to change](docs/interface.png)
+
 ---
 
 ## Run it
@@ -297,3 +302,9 @@ That model is infrastructure, not a contribution of this project.
 Built with assistance from Claude (Anthropic). All reference values were traced to their
 original sources and checked by hand; the limitations above are stated because they are real,
 not as boilerplate.
+
+## License
+
+Code: [MIT](LICENSE). The SPL Open Data (CC BY-NC-SA 4.0, with additional commercial
+restrictions) and the MediaPipe model weights (Apache 2.0) are third-party material and are
+not redistributed here — see [`LICENSE`](LICENSE) for the full breakdown.
