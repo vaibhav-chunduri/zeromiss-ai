@@ -2,10 +2,7 @@
   "profile_name": "published_shooting_kinematics",
   "version": "1.0.0",
   "created": "2026-12-24",
-  "replaces": "curry_profile.json (kept for comparison; its values were secondary or invented)",
-
   "summary": "Reference values taken from two peer-reviewed studies that measured basketball shooting with the SAME method this tool uses: a single 2D camera placed side-on. Tier 1 metrics are validated against shot outcome (made vs missed, n=580 attempts). Tier 2 metrics are professional norms with no demonstrated link to whether the shot goes in.",
-
   "sources": {
     "cabarkapa_2022_jfmk": {
       "citation": "Cabarkapa et al. (2022). Impact of Distance and Proficiency on Shooting Kinematics in Professional Male Basketball Players. J Funct Morphol Kinesiol 7(4):78. doi:10.3390/jfmk7040078",
@@ -26,13 +23,11 @@
       "importance": "This is the only source here that links a measurement to whether the ball went in."
     }
   },
-
   "angle_convention": {
     "assumed": "included_angle",
     "description": "Interior angle at the joint. 180 = limb straight.",
     "WARNING": "NEITHER PAPER STATES WHAT VALUE A STRAIGHT LIMB GIVES. Both define their angles as the 'internal angle' between two segments, which conventionally means the included angle, but this is an inference, not a quoted definition. If that inference is wrong, every elbow and knee comparison in this tool is wrong. Resolving this by contacting the authors or re-deriving from their figures is the single highest-value correction available to this project."
   },
-
   "phase_mapping": {
     "preparatory": {
       "paper_definition": "the timepoint of the initial concentric motion while the shooter was still on the ground",
@@ -45,10 +40,8 @@
       "note": "A single camera cannot see the ball leave the hand. Wrist apex is a proxy and will sit slightly LATER than true release."
     }
   },
-
   "tier1_outcome_validated": {
     "description": "Measurements that significantly differed between made and missed shots in Cabarkapa et al. 2022 (Biomechanics), n=29 shooters, 580 attempts. These are the only metrics here with evidence of mattering.",
-
     "elbow_height_ratio": {
       "label": "Elbow height",
       "phase": "preparatory",
@@ -57,17 +50,32 @@
       "scored": true,
       "evidence": "STRONGEST FINDING. Significant at BOTH distances.",
       "by_shot": {
-        "free_throw": { "target": 0.701, "sd": 0.085, "source": "cabarkapa_2022_jfmk" },
-        "two_point":  { "target": 0.71,  "sd": 0.091, "source": "cabarkapa_2022_biomech made-shot median; SD borrowed from jfmk",
-                        "made": 0.71, "missed": 0.66, "p": 0.008 },
-        "three_point":{ "target": 0.66,  "sd": 0.092, "source": "cabarkapa_2022_biomech made-shot median; SD borrowed from jfmk",
-                        "made": 0.66, "missed": 0.61, "p": 0.011 }
+        "free_throw": {
+          "target": 0.701,
+          "sd": 0.085,
+          "source": "cabarkapa_2022_jfmk"
+        },
+        "two_point": {
+          "target": 0.71,
+          "sd": 0.091,
+          "source": "cabarkapa_2022_biomech made-shot median; SD borrowed from jfmk",
+          "made": 0.71,
+          "missed": 0.66,
+          "p": 0.008
+        },
+        "three_point": {
+          "target": 0.66,
+          "sd": 0.092,
+          "source": "cabarkapa_2022_biomech made-shot median; SD borrowed from jfmk",
+          "made": 0.66,
+          "missed": 0.61,
+          "p": 0.011
+        }
       },
       "caveat": "Paper 2's tables label this '(cm)' while its methods define it as a ratio divided by height. The values (0.6-0.7) are consistent with the ratio, so the unit label appears to be an error on the publisher's page.",
       "cue_high": "Your elbow is starting higher than the reference. Not necessarily wrong -- higher was better in the data.",
       "cue_low": "Set the ball higher before you push. Low elbow height was the single strongest predictor of a MISS in 580 recorded attempts."
     },
-
     "release_angle": {
       "label": "Release angle",
       "phase": "release",
@@ -76,16 +84,31 @@
       "scored": true,
       "evidence": "Significant for three-point shots (p = 0.002). Not significant for two-point (p = 0.269).",
       "by_shot": {
-        "free_throw": { "target": 60.8, "sd": 6.3, "source": "cabarkapa_2022_jfmk" },
-        "two_point":  { "target": 58.9, "sd": 7.4, "source": "cabarkapa_2022_jfmk",
-                        "made": 55.5, "missed": 54.0, "p": 0.269 },
-        "three_point":{ "target": 56.9, "sd": 8.5, "source": "cabarkapa_2022_jfmk",
-                        "made": 53.0, "missed": 48.0, "p": 0.002 }
+        "free_throw": {
+          "target": 60.8,
+          "sd": 6.3,
+          "source": "cabarkapa_2022_jfmk"
+        },
+        "two_point": {
+          "target": 58.9,
+          "sd": 7.4,
+          "source": "cabarkapa_2022_jfmk",
+          "made": 55.5,
+          "missed": 54.0,
+          "p": 0.269
+        },
+        "three_point": {
+          "target": 56.9,
+          "sd": 8.5,
+          "source": "cabarkapa_2022_jfmk",
+          "made": 53.0,
+          "missed": 48.0,
+          "p": 0.002
+        }
       },
       "cue_high": "Release is steeper than the reference range.",
       "cue_low": "Your release is flat. Missed three-pointers averaged 48 deg; made ones averaged 53 deg."
     },
-
     "hip_angle": {
       "label": "Hip angle",
       "phase": "preparatory",
@@ -94,20 +117,34 @@
       "scored": true,
       "evidence": "Significant for three-point shots (p = 0.037). Not significant for two-point (p = 0.093).",
       "by_shot": {
-        "free_throw": { "target": 143.9, "sd": 8.4, "source": "cabarkapa_2022_jfmk" },
-        "two_point":  { "target": 141.1, "sd": 8.1, "source": "cabarkapa_2022_jfmk",
-                        "made": 137.0, "missed": 135.0, "p": 0.093 },
-        "three_point":{ "target": 135.5, "sd": 8.4, "source": "cabarkapa_2022_jfmk",
-                        "made": 133.0, "missed": 129.0, "p": 0.037 }
+        "free_throw": {
+          "target": 143.9,
+          "sd": 8.4,
+          "source": "cabarkapa_2022_jfmk"
+        },
+        "two_point": {
+          "target": 141.1,
+          "sd": 8.1,
+          "source": "cabarkapa_2022_jfmk",
+          "made": 137.0,
+          "missed": 135.0,
+          "p": 0.093
+        },
+        "three_point": {
+          "target": 135.5,
+          "sd": 8.4,
+          "source": "cabarkapa_2022_jfmk",
+          "made": 133.0,
+          "missed": 129.0,
+          "p": 0.037
+        }
       },
       "cue_high": "You are staying more upright than the reference.",
       "cue_low": "You are bending forward at the waist more than the reference. Made three-pointers had a more upright torso."
     }
   },
-
   "tier2_descriptive_only": {
     "description": "Professional norms. Cabarkapa et al. (Biomechanics) tested every one of these against shot outcome and found NO significant difference between made and missed shots. Matching them means you look like a professional in that measurement. It does not mean the ball goes in. The tool shows them in grey for exactly this reason.",
-
     "knee_angle": {
       "label": "Knee angle",
       "phase": "preparatory",
@@ -116,14 +153,25 @@
       "scored": true,
       "outcome_evidence": "NOT predictive. Made vs missed: 110 vs 110 (2pt, p=0.695); 104 vs 104 (3pt, p=0.565).",
       "by_shot": {
-        "free_throw":  { "target": 121.5, "sd": 8.8, "source": "cabarkapa_2022_jfmk" },
-        "two_point":   { "target": 116.7, "sd": 7.4, "source": "cabarkapa_2022_jfmk" },
-        "three_point": { "target": 112.5, "sd": 7.4, "source": "cabarkapa_2022_jfmk" }
+        "free_throw": {
+          "target": 121.5,
+          "sd": 8.8,
+          "source": "cabarkapa_2022_jfmk"
+        },
+        "two_point": {
+          "target": 116.7,
+          "sd": 7.4,
+          "source": "cabarkapa_2022_jfmk"
+        },
+        "three_point": {
+          "target": 112.5,
+          "sd": 7.4,
+          "source": "cabarkapa_2022_jfmk"
+        }
       },
       "cue_high": "Shallower dip than the professional norm. Note: knee angle did NOT separate makes from misses in the data.",
       "cue_low": "Deeper dip than the professional norm. Note: knee angle did NOT separate makes from misses in the data."
     },
-
     "elbow_angle": {
       "label": "Elbow angle",
       "phase": "preparatory",
@@ -133,14 +181,25 @@
       "outcome_evidence": "NOT predictive. Made vs missed: 60 vs 61 (2pt, p=0.601); 60 vs 62 (3pt, p=0.058).",
       "coaching_myth": "The universal coaching cue is a 90-degree elbow. Measured professionals sit near 60 degrees. If the included-angle assumption above holds, the standard cue is roughly 30 degrees away from what professionals actually do.",
       "by_shot": {
-        "free_throw":  { "target": 61.9, "sd": 13.7, "source": "cabarkapa_2022_jfmk" },
-        "two_point":   { "target": 58.2, "sd": 16.6, "source": "cabarkapa_2022_jfmk" },
-        "three_point": { "target": 63.6, "sd": 21.6, "source": "cabarkapa_2022_jfmk" }
+        "free_throw": {
+          "target": 61.9,
+          "sd": 13.7,
+          "source": "cabarkapa_2022_jfmk"
+        },
+        "two_point": {
+          "target": 58.2,
+          "sd": 16.6,
+          "source": "cabarkapa_2022_jfmk"
+        },
+        "three_point": {
+          "target": 63.6,
+          "sd": 21.6,
+          "source": "cabarkapa_2022_jfmk"
+        }
       },
       "cue_high": "Elbow is more open than the professional norm.",
       "cue_low": "Elbow is more folded than the professional norm."
     },
-
     "release_height_ratio": {
       "label": "Release height",
       "phase": "release",
@@ -149,15 +208,26 @@
       "scored": true,
       "outcome_evidence": "Not tested against outcome in the made-vs-missed study.",
       "by_shot": {
-        "free_throw":  { "target": 1.307, "sd": 0.067, "source": "cabarkapa_2022_jfmk" },
-        "two_point":   { "target": 1.378, "sd": 0.073, "source": "cabarkapa_2022_jfmk" },
-        "three_point": { "target": 1.377, "sd": 0.093, "source": "cabarkapa_2022_jfmk" }
+        "free_throw": {
+          "target": 1.307,
+          "sd": 0.067,
+          "source": "cabarkapa_2022_jfmk"
+        },
+        "two_point": {
+          "target": 1.378,
+          "sd": 0.073,
+          "source": "cabarkapa_2022_jfmk"
+        },
+        "three_point": {
+          "target": 1.377,
+          "sd": 0.093,
+          "source": "cabarkapa_2022_jfmk"
+        }
       },
       "cue_high": "Releasing higher than the professional norm.",
       "cue_low": "Releasing lower than the professional norm. Release height is largely a function of your height and jump, not technique."
     }
   },
-
   "measured_but_not_scored": {
     "shoulder_angle": {
       "label": "Shoulder angle",
@@ -170,7 +240,6 @@
       "note": "Note the enormous SDs (26-31 deg), which suggests either genuine variation or an unstable measurement."
     }
   },
-
   "scoring": {
     "method": "z-score against the professional SD",
     "good": "within 1 SD of target",
@@ -178,7 +247,6 @@
     "bad": "more than 2 SD from target",
     "rationale": "Using the published SD rather than an arbitrary tolerance means 'green' has a defined statistical meaning: you fall inside the range where roughly two thirds of measured professionals sit."
   },
-
   "honest_limitations": [
     "The angle convention is inferred, not quoted. If wrong, elbow and knee comparisons invert.",
     "Reference professionals were filmed at 120 fps with a calibrated camera 10 m away, perpendicular to the shooting plane. A laptop webcam at 30-60 fps a few metres away is a substantially noisier instrument, and no error budget comparing the two has been established.",

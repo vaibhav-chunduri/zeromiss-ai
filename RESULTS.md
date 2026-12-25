@@ -53,8 +53,8 @@ significant, but it is the only configuration that points anywhere, and it point
 personalised models: predicting *your* makes from *your* form may work where a universal
 model cannot.
 
-**This is the argument for the tool comparing you against yourself rather than against
-Stephen Curry.**
+**This is the argument for the tool comparing you against yourself rather than against a
+population average.**
 
 ## Feature extraction cross-check
 

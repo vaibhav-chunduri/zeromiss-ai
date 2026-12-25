@@ -83,29 +83,32 @@ simple.)
 
 ---
 
-## The other finding: the Curry reference data doesn't exist
+## What this tool can't tell you
 
-The project started as "match Stephen Curry's form." That turned out to be unbuildable on
-honest ground, and the investigation is kept in [`PROVENANCE.md`](PROVENANCE.md) because the
-negative result is worth more than the feature would have been.
+Reported here because leaving it out would be dishonest.
 
-- The famous **0.4-second release** traces to a 2014 ESPN *Sport Science* television segment.
-  No methodology, no frame rate, no definition of "catch" or "release", no error bars. Sources
-  repeating it cannot agree on the NBA baseline they compare against.
-- The **50–55° release angle** cites sources that do not resolve to any locatable paper.
-- The one academic case study reports a **90° elbow "at release"** — mechanically impossible,
-  since the arm is extending into release — and a knee figure written ambiguously enough to
-  mean either of two values 90° apart.
-- One value in the original profile **had never been measured by anyone.** It was a guess, and
-  it was labelled as a guess in the file.
+- **Matching these numbers has never been shown to improve anyone's shooting.** The studies
+  behind the reference values are cross-sectional: they describe what measured players look
+  like, not what happens if you change your form toward them.
+- **Release-angle consistency may not matter.** A 2021 study of 12 skilled shooters measured
+  release-angle variability of 1.2–1.3°, found it did not increase with distance, and found
+  no relationship to performance. The tool reports your shot-to-shot spread as a descriptive
+  statistic, not a validated driver of accuracy.
+- **Optimal mechanics are individual.** Several papers conclude release conditions should be
+  individualised, because the optimum depends on release height and shooting distance.
+  Copying another player's geometry has no evidentiary support.
+- **Proficiency may be control rather than geometry.** A 2023 markerless motion-capture study
+  found proficient shooters moved with *lower* knee and centre-of-mass angular velocities —
+  a smoothness finding, not a joint-angle-template one.
+- **The angle convention in the source papers is unresolved.** Neither states whether its
+  angles are included angles (180° = straight) or flexion. This tool assumes included; if
+  that is wrong, the elbow and knee comparisons invert. Flagged in
+  `reference/shooting_reference.json`.
+- **A webcam is a noisier instrument** than the calibrated 120 fps cameras used in the source
+  studies. Treat small differences as noise.
 
-Published evidence also argues against the premise: a 2021 study found release-angle
-variability of 1.2–1.3° in skilled shooters with **no relationship to performance**, and
-multiple papers conclude optimal release conditions are shooter-specific. Copying one
-player's geometry has no evidentiary support.
-
-`reference/curry_profile.json` is kept in the repo as the record of that dead end.
-`reference/shooting_reference.json` is what the tool actually uses.
+The honest framing is *"how far is this motion from a set of published reference figures, and
+how repeatable is it?"* — not *"here is how to shoot better."*
 
 ---
 
@@ -114,8 +117,6 @@ player's geometry has no evidentiary support.
 ```
 index.html                        The tool. Serve on localhost, open, shoot.
 reference/shooting_reference.json Reference values; every number tagged with source + tier
-reference/curry_profile.json      The abandoned Curry profile, kept as a record
-PROVENANCE.md                     Where every number came from and why to distrust it
 src/formlib.py                    Geometry, segmentation, scoring (mirrors index.html)
 src/analyze_clip.py               Recorded video file → per-shot measurements
 src/spl_dataset.py                Loads the MLSE SPL open dataset into the same features
@@ -294,8 +295,7 @@ short" is both more informative and more actionable.
   580 attempts, made-vs-missed.
 
 Full per-number provenance, including every caveat and the unresolved angle convention, is in
-[`reference/shooting_reference.json`](reference/shooting_reference.json) and
-[`PROVENANCE.md`](PROVENANCE.md).
+[`reference/shooting_reference.json`](reference/shooting_reference.json).
 
 Pose estimation uses Google's pretrained
 [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker).
