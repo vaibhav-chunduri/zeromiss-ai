@@ -28,12 +28,12 @@
   .left{padding:22px 26px 30px 34px;border-right:1px solid var(--rule)}
   .right{padding:22px 34px 30px 26px}
 
-  .viewer{position:relative;background:#000;border:1px solid var(--rule);
+  .viewer{position:relative;background:#000;border:1.5px solid var(--rule);border-radius:20px;overflow:hidden;
           display:flex;align-items:center;justify-content:center;min-height:300px;max-height:58vh}
   .viewer img{display:block;max-width:100%;max-height:58vh;height:auto;width:auto}
   .mark{position:absolute;top:10px;left:10px;font-family:var(--mono);font-size:10.5px;
         letter-spacing:.9px;text-transform:uppercase;background:rgba(10,9,7,.8);
-        border:1px solid var(--rule);padding:5px 10px;color:var(--ink-dim)}
+        border:1px solid var(--rule);border-radius:999px;padding:6px 13px;color:var(--ink-dim)}
   .mark.rel{color:var(--accent);border-color:#5e4d14}
 
   .scrub{display:flex;align-items:center;gap:10px;margin-top:12px}
@@ -43,11 +43,14 @@
   .ask{margin-top:18px;font-size:15px}
   .ask b{color:var(--accent)}
   .opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-  button{font:13px var(--sans);color:var(--ink);background:var(--panel);
-         border:1px solid var(--rule);padding:10px 15px;cursor:pointer}
-  button:hover:not(:disabled){border-color:var(--ink-faint)}
+  button{font:14px var(--sans);font-weight:500;color:var(--ink);background:var(--panel);
+         border:1.5px solid var(--rule);border-radius:999px;padding:11px 20px;cursor:pointer;
+         transition:transform .12s ease,background .15s ease,border-color .15s ease}
+  button:hover:not(:disabled){border-color:var(--ink-faint);background:#232019}
+  button:active:not(:disabled){transform:scale(.96)}
   button:disabled{opacity:.35;cursor:not-allowed}
   button.made{border-color:var(--good);color:var(--good)}
+  button.made:hover{background:#23301c}
   button.skip{color:var(--ink-faint)}
   button kbd{font-family:var(--mono);font-size:10px;color:var(--ink-faint);margin-left:7px}
   .nav{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
@@ -60,7 +63,7 @@
   td.v{text-align:right;font-family:var(--mono);font-size:12px;color:var(--ink-dim)}
 
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:4px}
-  .cell{aspect-ratio:1;border:1px solid var(--rule);display:flex;align-items:center;
+  .cell{aspect-ratio:1;border:1.5px solid var(--rule);border-radius:10px;display:flex;align-items:center;
         justify-content:center;font-family:var(--mono);font-size:10px;color:var(--ink-faint);
         cursor:pointer;background:var(--panel)}
   .cell:hover{border-color:var(--ink-faint)}
@@ -69,24 +72,21 @@
   .cell.miss{background:rgba(191,74,60,.18);color:#d98a80;border-color:#5a2c26}
   .cell.skip{background:#241f19}
 
-  .bar{height:5px;background:var(--panel);border:1px solid var(--rule);margin-top:9px}
-  .bar div{height:100%;background:var(--accent);width:0}
+  .bar{height:7px;background:var(--panel);border:1.5px solid var(--rule);border-radius:999px;margin-top:9px;overflow:hidden}
+  .bar div{height:100%;background:var(--accent);width:0;border-radius:999px;transition:width .2s ease}
   .hint{color:var(--ink-faint);font-size:11.5px;margin-top:9px}
-  .done{border:1px solid var(--accent);background:#211c0d;padding:14px;margin-top:16px}
+  .done{border:1.5px solid var(--accent);border-radius:18px;background:#211c0d;padding:18px;margin-top:18px}
   .done p{margin:0 0 9px}
-  code{font-family:var(--mono);font-size:11.5px;background:var(--panel);padding:1px 5px}
+  code{font-family:var(--mono);font-size:11.5px;background:var(--panel);border-radius:6px;padding:2px 6px}
   .err{color:var(--bad)}
-  footer{border-top:1px solid var(--rule);padding:16px 34px 34px;color:var(--ink-faint);font-size:11.5px}
 </style>
 </head>
 <body>
 
 <header>
   <div>
-    <h1>Label your shots <em>&mdash;</em> did it go in?</h1>
-    <p class="sub">Each clip starts just before release and runs long enough for the ball to reach the rim.
-      Use the number keys; they are much faster than clicking. Miss <em>direction</em> is worth far more
-      than a plain miss, because a good shot misses all the time and direction is what carries the signal.</p>
+    <h1>Label your shots</h1>
+    <p class="sub">Watch each shot and press a number key. Much faster than clicking.</p>
   </div>
   <div class="counter"><b id="cDone">0</b> / <span id="cTotal">0</span> labelled<br /><span id="cMade">0 made</span></div>
 </header>
@@ -104,7 +104,7 @@
       <span class="t" id="tLabel">0 / 0</span>
     </div>
 
-    <p class="ask">Shot <b id="shotNo">1</b> &mdash; where did it go?</p>
+    <p class="ask">Shot <b id="shotNo">1</b> &mdash; did it go in?</p>
     <div class="opts">
       <button class="made" data-o="make">Made it <kbd>1</kbd></button>
       <button data-o="short">Short <kbd>2</kbd></button>
@@ -122,8 +122,7 @@
     <p class="hint" id="hint">Loading&hellip;</p>
 
     <div class="done" id="done" style="display:none">
-      <p><b>All shots labelled.</b> Download the file, then run the comparison:</p>
-      <p><code>python src/compare_to_dataset.py labelled_shots.json --dataset spl_shots.json --out me.md</code></p>
+      <p><b>All done.</b> Download your labels:</p>
       <button id="btnDownload2">Download labelled_shots.json</button>
     </div>
   </section>
@@ -137,23 +136,17 @@
     </div>
 
     <div class="block">
-      <h2>This shot's measurements</h2>
+      <h2>This shot</h2>
       <table id="meas"></table>
     </div>
 
     <div class="block">
       <h2>Export</h2>
       <button id="btnDownload">Download labelled_shots.json</button>
-      <p class="hint">Labels are kept in this tab only. Download before closing it.</p>
+      <p class="hint">Download before you close this tab, or you lose your labels.</p>
     </div>
   </aside>
 </main>
-
-<footer>
-  Frames are extracted locally by <code>src/make_label_set.py</code>. Nothing is uploaded.
-  Labelling is what turns measurements into a dataset a model can learn from &mdash; an unlabelled
-  shot cannot be trained on.
-</footer>
 
 <script>
 const LABELS = {make:"Made", short:"Short", long:"Long", left:"Left", right:"Right", rim:"Rimmed out"};
