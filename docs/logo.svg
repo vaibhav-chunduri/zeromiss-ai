@@ -37,6 +37,14 @@
     <path d="M47.4 25.4q-15.4 15.1 0 30.2"/>
   </g>
 
+  <!-- eyes: tall plum ovals with a mint catchlight, after OnePrep's -->
+  <g>
+    <ellipse cx="25.3" cy="42.4" rx="3.5" ry="5.3" fill="#250034"/>
+    <ellipse cx="38.7" cy="42.4" rx="3.5" ry="5.3" fill="#250034"/>
+    <ellipse cx="24.1" cy="40.3" rx="1.55" ry="1.05" fill="#E0FFEF" transform="rotate(-20 24.1 40.3)"/>
+    <ellipse cx="37.5" cy="40.3" rx="1.55" ry="1.05" fill="#E0FFEF" transform="rotate(-20 37.5 40.3)"/>
+  </g>
+
   <!-- gloss -->
-  <ellipse cx="23.5" cy="31.5" rx="8.2" ry="5" fill="#fff" opacity=".3" transform="rotate(-30 23.5 31.5)"/>
+  <ellipse cx="22.6" cy="29.6" rx="7.4" ry="4.4" fill="#fff" opacity=".28" transform="rotate(-30 22.6 29.6)"/>
 </svg>

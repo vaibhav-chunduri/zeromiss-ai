@@ -23,14 +23,15 @@
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
-  header{padding:30px 40px 22px;display:flex;justify-content:space-between;align-items:flex-end;gap:28px;flex-wrap:wrap}
+  header{padding:30px 40px 22px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
   h1{font-family:var(--round);font-size:34px;font-weight:600;margin:0;letter-spacing:-.4px}
   .lockup{display:flex;align-items:center;gap:11px}
   .logo{width:40px;height:40px;flex:none;display:block}
   h1 em{font-style:normal;color:var(--blue)}
-  .sub{color:var(--ink-dim);font-size:16px;margin:5px 0 0;max-width:60ch}
-  .counter{font-size:13px;color:var(--ink-faint);text-align:right;line-height:1.7;font-weight:500}
-  .counter b{color:var(--blue);font-size:30px;font-family:var(--round);font-weight:600;margin-right:5px}
+  .sub{color:var(--ink-dim);font-size:16px;margin:2px 0 0;max-width:60ch}
+  .counter{font-size:13px;color:var(--ink-faint);text-align:center;line-height:1.6;font-weight:500;
+           display:flex;align-items:baseline;gap:7px}
+  .counter b{color:var(--blue);font-size:26px;font-family:var(--round);font-weight:600}
 
   main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start;
        padding:0 34px 40px;max-width:1360px;margin:0 auto}
@@ -99,7 +100,7 @@
     </div>
     <p class="sub">Watch each shot and press a number key. Much faster than clicking.</p>
   </div>
-  <div class="counter"><b id="cDone">0</b> / <span id="cTotal">0</span> labelled<br /><span id="cMade">0 made</span></div>
+  <div class="counter"><b id="cDone">0</b> <span>of <span id="cTotal">0</span> labelled</span><span>&middot;</span><span id="cMade">0 made</span></div>
 </header>
 
 <main>
