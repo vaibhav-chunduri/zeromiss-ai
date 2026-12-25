@@ -64,10 +64,6 @@
   .legend .d.good{background:var(--good)} .legend .d.warn{background:var(--warn)}
   .legend .d.bad{background:var(--bad)}  .legend .d.na{background:#cbd5e1}
 
-  .chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:0 0 26px}
-  .chips span{font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);background:#f1f0ec;
-    border-radius:999px;padding:6px 13px;white-space:nowrap}
-
   @media(max-width:760px){
     .shotfig{grid-template-columns:1fr;gap:18px;padding:20px}
     .shotfig img{max-width:210px;margin:0 auto}
@@ -327,66 +323,52 @@
 
 <section class="explain" id="how">
   <h2 class="xh">How it works</h2>
-  <p class="xlead">Markerless pose estimation, six engineered kinematic features, and a
-     model evaluated honestly enough to fail.</p>
+  <p class="xlead">A camera, a body-tracking model, and numbers from real research.</p>
 
   <figure class="shotfig">
     <img src="docs/hero.jpg" width="644" height="1040"
-         alt="A frame from a recorded shot with the pose overlay drawn on: wrist dot red, elbow amber, hip and knee green." />
+         alt="A frame from a recorded shot with dots on the joints: the wrist red, the elbow amber, the hip and knee green." />
     <figcaption>
-      <h3>One frame, scored</h3>
-      <p>A real release from a recorded clip, drawn by the same grading code the live tool
-         runs — not an illustration. Each joint takes the worst status of the measurements
-         anchored at it.</p>
+      <h3>This is what it does</h3>
+      <p>A real shot, scored by the tool. Each dot is a joint, coloured by how far that part of
+         your form sits from what real players do.</p>
       <ul class="legend">
-        <li><span class="d bad"></span><b>Red wrist</b> — release angle 75.7°, 2.4 SD above the professional mean</li>
-        <li><span class="d warn"></span><b>Amber elbow</b> — set height 1.9 SD high</li>
-        <li><span class="d good"></span><b>Green hip and knee</b> — 0.7 and 0.4 SD, inside the range</li>
-        <li><span class="d na"></span><b>Grey</b> — tracked, but unscored: neither source paper defines the shoulder's zero</li>
+        <li><span class="d good"></span><b>Green</b> — matches real players</li>
+        <li><span class="d warn"></span><b>Amber</b> — drifting out</li>
+        <li><span class="d bad"></span><b>Red</b> — well off, fix this first</li>
+        <li><span class="d na"></span><b>Grey</b> — tracked, but not scored</li>
       </ul>
+      <p class="xnote">Here: the release is too steep (red), the ball starts a little high
+         (amber), and the legs are fine (green).</p>
     </figcaption>
   </figure>
-
-  <div class="chips">
-    <span>MediaPipe BlazePose</span><span>33 landmarks</span><span>on-device inference</span>
-    <span>WebAssembly + GPU delegate</span><span>feature engineering</span>
-    <span>scikit-learn</span><span>leave-one-group-out CV</span><span>ROC AUC</span>
-    <span>permutation testing</span><span>48 unit tests</span>
-  </div>
 
   <ol class="steps">
     <li>
       <span class="num">1</span>
-      <h3>Pose estimation</h3>
-      <p>A convolutional network — Google's <b>BlazePose</b>, shipped as MediaPipe Pose
-      Landmarker — regresses <b>33 body keypoints</b> per frame. It runs through WebAssembly
-      with a GPU delegate at roughly 30 fps, entirely on your device. On the test clip it
-      found a pose in <b>2,601 of 2,662 frames (97.7%)</b>.</p>
+      <h3>It finds your body</h3>
+      <p>A machine learning model trained by Google to recognise human bodies picks out
+      <b>33 points</b> on you — shoulder, elbow, wrist, hip, knee, ankle — about 30 times a
+      second, from plain video. No sensors, no special suit.</p>
     </li>
     <li>
       <span class="num">2</span>
-      <h3>Feature engineering</h3>
-      <p>Raw keypoints are useless for comparison, so six <b>kinematic features</b> are derived:
-      four joint angles from triplets of points, and two heights. Coordinates are corrected for
-      aspect ratio before any angle is taken, and heights are divided by the subject's own
-      standing stature — <b>anthropometric normalisation</b>, so a 6'4" and a 5'8" player are
-      comparable.</p>
+      <h3>It turns points into angles</h3>
+      <p>Three points make an angle, so shoulder–elbow–wrist gives your elbow bend. Heights get
+      divided by your own height, so a tall player and a short player can be compared fairly.</p>
     </li>
     <li>
       <span class="num">3</span>
-      <h3>Temporal segmentation</h3>
-      <p>The shot has to be found in a continuous stream. An <b>event detector</b> locates each
-      release from wrist kinematics — the frame where the wrist stops rising with the arm
-      extended — then searches backwards, bounded by the previous release, for the
-      <b>preparatory frame</b> at maximum knee flexion. Anatomical plausibility bounds reject
-      impossible detections.</p>
+      <h3>It finds the right moment</h3>
+      <p>Only two frames matter: the bottom of your dip, and the instant you let go. The tool
+      finds them on its own by watching your wrist and knees — you never have to tell it when
+      you shot.</p>
     </li>
     <li>
       <span class="num">4</span>
-      <h3>Statistical scoring</h3>
-      <p>Each feature is converted to a <b>z-score</b> against the published mean and standard
-      deviation for professional shooters. Inside 1 SD is green, 1–2 amber, beyond 2 red.
-      Cues are ranked by severity, with outcome-validated variables first.</p>
+      <h3>It compares you to real players</h3>
+      <p>Your numbers go up against measurements of professionals from published research.
+      Close to them is green, a bit off is amber, well off is red.</p>
     </li>
   </ol>
 
@@ -394,122 +376,69 @@
     <div class="xcard">
       <h3>What it measures</h3>
       <ul class="meas">
-        <li><span class="mtop">Elbow height<b class="tag y">predicts makes</b></span><span class="mdesc">Ball set height, normalised to stature</span></li>
-        <li><span class="mtop">Release angle<b class="tag y">predicts makes</b></span><span class="mdesc">Forearm elevation at release</span></li>
-        <li><span class="mtop">Hip angle<b class="tag y">predicts makes</b></span><span class="mdesc">Trunk flexion at the dip</span></li>
-        <li><span class="mtop">Knee angle<b class="tag n">no effect</b></span><span class="mdesc">Knee flexion at the dip</span></li>
-        <li><span class="mtop">Elbow angle<b class="tag n">no effect</b></span><span class="mdesc">Elbow flexion at the dip</span></li>
-        <li><span class="mtop">Release height<b class="tag n">untested</b></span><span class="mdesc">Wrist height at release, normalised</span></li>
+        <li><span class="mtop">Elbow height<b class="tag y">matters</b></span><span class="mdesc">How high you set the ball</span></li>
+        <li><span class="mtop">Release angle<b class="tag y">matters</b></span><span class="mdesc">How steep the shot leaves your hand</span></li>
+        <li><span class="mtop">Hip angle<b class="tag y">matters</b></span><span class="mdesc">How upright you stay</span></li>
+        <li><span class="mtop">Knee bend<b class="tag n">no effect</b></span><span class="mdesc">How deep you dip</span></li>
+        <li><span class="mtop">Elbow bend<b class="tag n">no effect</b></span><span class="mdesc">How folded your arm is</span></li>
+        <li><span class="mtop">Release height<b class="tag n">untested</b></span><span class="mdesc">How high you let go</span></li>
       </ul>
-      <p class="xnote">The three marked <b>predicts makes</b> significantly separated made from
-      missed shots across 580 attempts. Knee bend (p = 0.57) and elbow angle (p = 0.60) — the
-      two most heavily coached — did not. Professionals also measure near a <b>60°</b> elbow,
-      not the 90° usually taught.</p>
+      <p class="xnote">In a study of 580 shots, the top three told made shots apart from missed
+      ones. <b>Knee bend and elbow bend did not</b> — the two things coaches drill most. Pros
+      also shoot with about a <b>60°</b> elbow, not the 90° everyone teaches.</p>
     </div>
 
     <div class="xcard">
-      <h3>Reference data</h3>
-      <p>Two peer-reviewed studies by Cabarkapa et al. (2022), both using single-camera sagittal
-      video — the same acquisition method as this tool, which is why their numbers transfer:</p>
+      <h3>Where the numbers come from</h3>
+      <p>Two 2022 studies by Cabarkapa et al., both filming players side-on with one camera —
+      the same way this tool works:</p>
       <ul class="xlist">
-        <li><b>10 professionals, 150 attempts</b>, 120 fps — supplies the target means and SDs.
-          <a href="https://doi.org/10.3390/jfmk7040078">doi:10.3390/jfmk7040078</a></li>
-        <li><b>29 players, 580 attempts</b> — made versus missed, which establishes which
-          features carry outcome signal.
-          <a href="https://doi.org/10.3390/biomechanics2030028">doi:10.3390/biomechanics2030028</a></li>
+        <li><b>10 pros, 150 shots</b> — the targets you're scored against.
+          <a href="https://doi.org/10.3390/jfmk7040078">link</a></li>
+        <li><b>29 players, 580 shots</b> — made vs missed, which is how we know which
+          measurements actually matter.
+          <a href="https://doi.org/10.3390/biomechanics2030028">link</a></li>
       </ul>
-      <p class="xnote">Every value is tagged with its source, tier and uncertainty in
-      <code>reference/shooting_reference.json</code>.</p>
+      <p class="xnote">No made-up numbers. Every target traces to one of those papers.</p>
     </div>
 
     <div class="xcard wide">
-      <h3>The machine learning experiment, and why it failed usefully</h3>
-      <p>A supervised classifier was trained to predict shot outcome from form alone, on
-      <b>580 labelled free throws</b> from the public
-      <a href="https://github.com/mlsedigital/SPL-Open-Data">MLSE SPL Open Data</a> release —
-      markerless 3D motion capture of five shooters, reprocessed into the same six features the
-      browser extracts from 2D video. Logistic regression and gradient boosting, standardised
-      features, a stratified dummy baseline, scored by <b>ROC AUC</b>.</p>
+      <h3>The research behind it</h3>
+      <p>I tried to build a model that predicts whether a shot goes in, using
+      <b>580 real shots</b> from a public motion-capture dataset. Tested the normal way, it
+      looked like it worked. Tested properly — training on four players and testing on a
+      <b>fifth it had never seen</b> — it collapsed:</p>
       <table class="xtable res">
-        <tr><th>Validation strategy</th><th>AUC</th><th>p</th><th>Interpretation</th></tr>
-        <tr><td>Stratified 5-fold cross-validation</td><td class="v">0.668</td><td class="v">0.003</td><td>Apparently a real effect</td></tr>
-        <tr><td><b>Leave-one-shooter-out</b></td><td class="v bad">0.492</td><td class="v">0.56</td><td>Indistinguishable from chance</td></tr>
-        <tr><td>Within a single shooter (n = 210)</td><td class="v">0.592</td><td class="v">0.060</td><td>Suggestive, not significant</td></tr>
+        <tr><th>How it was tested</th><th>Score</th><th>Meaning</th></tr>
+        <tr><td>Mixing everyone's shots together</td><td class="v">0.668</td><td>Looks like it works</td></tr>
+        <tr><td>Testing on a player it never saw</td><td class="v bad">0.492</td><td>A coin flip</td></tr>
       </table>
-      <p>Random folds scatter one athlete's attempts across train and test, so the model can
-      identify <b>who is shooting</b> — each person has a characteristic elbow height and a
-      different base hit rate — and ride that instead of learning what a good shot looks like.
-      Grouping the splits by subject removes the shortcut and the signal vanishes with it. This
-      is <b>data leakage</b>, and it is the single most common way a sports-analytics result
-      turns out to be nothing. Significance was confirmed by <b>permutation testing</b>
-      (1,000 label shuffles) rather than assumed.</p>
-      <p class="xnote">The negative result is the finding. It is also the design argument for
-      the tool: compare against published references and against your own past shots, rather
-      than claim to predict outcomes a universal model demonstrably cannot. Full write-up in
-      <code>RESULTS.md</code>.</p>
-    </div>
-
-    <div class="xcard wide">
-      <h3>Collecting and annotating an original dataset</h3>
-      <p>Public data validates the method; it says nothing about whether the browser pipeline
-      survives real consumer footage. So a clip was recorded on a phone — 1080×1920, 30 fps,
-      88 seconds, outdoors, handheld — and put through the offline pipeline:</p>
-      <ul class="xlist">
-        <li><b>2,601 / 2,662 frames</b> returned a pose (97.7%).</li>
-        <li><b>25 release events</b> were detected; <b>24 were genuine</b>, confirmed by eye
-          against a contact sheet.</li>
-        <li>The single false positive was caught automatically by the plausibility bounds —
-          <code>elbow_height = 1.553</code> (an elbow above the head) and
-          <code>knee_angle = 39.7°</code> — and rejected before scoring.</li>
-        <li>Camera placement was quantified rather than guessed: shoulder separation over
-          stature put the view <b>19° off true sagittal</b>, inside the usable range.</li>
-      </ul>
-      <p>Each of the 24 shots was then <b>manually annotated</b> through a purpose-built
-      labelling interface (<code>label.html</code>) that replays a 2.2-second window around
-      each detected release — 12 made, 12 short. Annotation is the expensive part of any
-      supervised dataset, and doing it by hand is what makes outcome analysis possible at all.</p>
-      <p class="xnote"><b>What that dataset does and does not support.</b> Twenty-four examples
-      is far too few to fit a model — the code refuses below 40 and wants 150+ — so no model was
-      trained on it. It was used for pipeline validation and descriptive analysis. That analysis
-      found release angle separated makes from misses (permutation p = 0.017), then found that
-      release height both separated outcomes (p = 0.006) <i>and</i> declined steadily across the
-      session (r = −0.57) while the make rate halved from 67% to 33%. The effect is confounded
-      with fatigue and is reported as such. A block design across separate sessions would
-      resolve it.</p>
+      <p>It wasn't learning what a good shot looks like. It was learning to recognise
+      <b>who was shooting</b>, because each player has their own habits and their own hit rate.
+      Show it a stranger and it knew nothing.</p>
+      <p class="xnote">That's why this tool doesn't claim to predict your makes. It measures
+      your form against published numbers and against your own past shots — the two things the
+      evidence actually supports. I also recorded and hand-labelled 24 of my own shots to check
+      the whole thing works on ordinary phone video; it found 24 of 25 releases correctly and
+      threw out the one bad detection by itself.</p>
     </div>
 
     <div class="xcard">
-      <h3>Correctness and validation</h3>
-      <p><b>48 unit tests</b> cover the geometry and segmentation against synthetic poses with
-      known ground truth, so an angle the code reports can be checked against an angle that was
-      constructed. Testing this way caught a <b>25° error</b> in how the set point was located,
-      and a reference-scaling bug that real footage exposed but synthetic cases never did.</p>
-      <p>The outcome model was checked with <b>null controls</b> (labels independent of form —
-      must report no signal) and <b>positive controls</b> (labels driven by a known feature —
-      must recover it) before being trusted on real data.</p>
+      <h3>Your video never leaves</h3>
+      <p>Everything runs inside your browser. No upload, no server, no account, nothing saved.
+      Close the tab and it's gone.</p>
     </div>
 
     <div class="xcard">
-      <h3>Privacy by architecture</h3>
-      <p>Inference runs client-side. The page is static files on a CDN with no backend, no
-      database and no account, so there is nowhere for video to be sent even in principle.
-      Frames are processed and discarded; nothing is recorded or stored.</p>
-    </div>
-
-    <div class="xcard wide">
-      <h3>What this does not establish</h3>
-      <p>Matching these reference values makes a shooter resemble the players measured in those
-      studies. <b>No study has shown that changing form toward them improves shooting</b> — the
-      evidence is cross-sectional, not interventional. A 2021 study found release-angle
-      variability had no relationship to performance; several papers conclude optimal release
-      conditions are shooter-specific. Neither source paper states whether its angles are
-      included angles or flexion angles, so that convention remains an open question flagged in
-      the reference file. A webcam is a noisier instrument than a calibrated 120 fps camera.
-      This is a measurement tool, not coaching advice.</p>
+      <h3>What it can't tell you</h3>
+      <p>Matching these numbers makes you look like the players in those studies.
+      <b>Nobody has proven it makes you shoot better</b> — the research describes players, it
+      doesn't test changes. A webcam is also rougher than lab gear, so ignore small
+      differences. Not coaching advice.</p>
     </div>
   </div>
 
-  <p class="xfoot">Source, dataset loaders, tests and the full write-up:
+  <p class="xfoot">Code and full write-up:
     <a href="https://github.com/vaibhav-chunduri/zeromiss-ai">github.com/vaibhav-chunduri/zeromiss-ai</a>
   </p>
 </section>
