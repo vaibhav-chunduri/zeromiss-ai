@@ -297,7 +297,7 @@ def main():
             "source": "MLSE / Sport Performance Lab SPL Open Data (CC BY-NC-SA 4.0)",
             "url": "https://github.com/mlsedigital/SPL-Open-Data",
             "note": "Features recomputed from 3D markerless motion capture to match "
-                    "the variables the Shot Lab browser tool measures from 2D video.",
+                    "the variables the ZeroMiss AI browser tool measures from 2D video.",
             "shots": rows,
         }, fh, indent=2)
     print(f"\nwrote {args.out}")

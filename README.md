@@ -1,4 +1,4 @@
-# Shot Lab
+# ZeroMiss AI
 
 Measures basketball shooting mechanics from a single side-on camera and scores them against
 values published in peer-reviewed biomechanics research. Joints turn green, amber or red in
