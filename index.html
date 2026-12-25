@@ -42,6 +42,8 @@
   h1 em{font-style:normal;color:var(--blue)}
   .standfirst{color:var(--ink-dim);max-width:46ch;margin:4px auto 0;font-size:17px;line-height:1.55}
   .credit{font-size:12.5px;color:var(--ink-faint);font-weight:500;margin-top:4px}
+  .howlink{margin-top:10px;font-size:14px;font-weight:600;color:var(--blue);text-decoration:none}
+  .howlink:hover{color:var(--blue-dark)}
 
   .wrap{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:22px;align-items:start;
     padding:6px 34px 40px;max-width:1360px;margin:0 auto}
@@ -142,6 +144,67 @@
 
   .empty{color:var(--ink-faint);font-size:15px}
   kbd{font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);background:#f1f5f9;border-radius:5px;padding:1px 5px}
+
+  /* ── How it works ───────────────────────────────────────── */
+  .explain{max-width:1100px;margin:26px auto 0;padding:48px 34px 70px;border-top:1px solid var(--rule)}
+  .xh{font-family:var(--round);font-size:36px;font-weight:600;margin:0;text-align:center;letter-spacing:-.5px}
+  .xlead{text-align:center;color:var(--ink-dim);font-size:17px;margin:8px 0 38px}
+
+  .steps{list-style:none;counter-reset:s;margin:0 0 26px;padding:0;
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:18px}
+  .steps li{background:var(--card);border:1px solid var(--rule);border-radius:20px;
+    box-shadow:var(--shadow);padding:22px 22px 24px;position:relative}
+  .steps .num{display:flex;align-items:center;justify-content:center;width:34px;height:34px;
+    border-radius:50%;background:var(--blue);color:#fff;font-family:var(--round);font-weight:600;
+    font-size:17px;margin-bottom:12px}
+  .steps h3{font-family:var(--round);font-size:17px;font-weight:600;margin:0 0 7px;line-height:1.3}
+  .steps p{margin:0;font-size:14.5px;color:var(--ink-dim);line-height:1.6}
+  .steps b{color:var(--ink);font-weight:600}
+  .steps b.g{color:var(--good)} .steps b.a{color:var(--warn)} .steps b.r{color:var(--bad)}
+
+  .xgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+  .xcard{background:var(--card);border:1px solid var(--rule);border-radius:20px;
+    box-shadow:var(--shadow);padding:24px 26px 26px}
+  .xcard.wide{grid-column:1/-1}
+  .xcard h3{font-family:var(--round);font-size:20px;font-weight:600;margin:0 0 12px}
+  .xcard p{margin:0 0 12px;font-size:15px;color:var(--ink-dim);line-height:1.65}
+  .xcard p:last-child{margin-bottom:0}
+  .xcard b{color:var(--ink);font-weight:600}
+  .xcard a{color:var(--blue);text-decoration:none;border-bottom:1px solid rgba(248,112,26,.35)}
+  .xcard a:hover{border-bottom-color:var(--blue)}
+  .xcard code{font-family:var(--mono);font-size:12.5px;background:#f1f5f9;border-radius:6px;padding:2px 6px;color:var(--ink)}
+
+  .xtable{width:100%;border-collapse:collapse;margin:0 0 14px}
+  .xtable td,.xtable th{padding:9px 0;border-top:1px solid var(--rule);font-size:14px;
+    text-align:left;vertical-align:top;white-space:normal}
+  .xtable tr:first-child td,.xtable tr:first-child th{border-top:none}
+  .xtable th{font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--ink-faint);font-weight:600}
+  .xtable td:first-child{font-weight:600;color:var(--ink);width:33%;padding-right:12px}
+  .xtable td:nth-child(2){color:var(--ink-dim);padding-right:12px}
+  .xtable td.y,.xtable td.n{text-align:right;white-space:nowrap;font-size:11.5px;font-weight:700;
+    text-transform:uppercase;letter-spacing:.3px}
+  .xtable td.y{color:var(--good)} .xtable td.n{color:var(--ink-faint)}
+  .xtable.res td:first-child{width:46%}
+  .xtable td.v{font-family:var(--mono);font-size:13.5px;font-weight:600;color:var(--ink);text-align:left}
+  .xtable td.v.bad{color:var(--bad)}
+
+  .meas{list-style:none;margin:0 0 14px;padding:0}
+  .meas li{padding:11px 0;border-top:1px solid var(--rule)}
+  .meas li:first-child{border-top:none;padding-top:0}
+  .meas .mtop{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    font-size:15px;font-weight:600;color:var(--ink)}
+  .meas .mdesc{display:block;font-size:14px;color:var(--ink-dim);margin-top:2px}
+  .meas .tag{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;
+    border-radius:999px;padding:4px 10px;white-space:nowrap}
+  .meas .tag.y{color:var(--good);background:var(--good-bg)}
+  .meas .tag.n{color:var(--ink-faint);background:#f1f5f9}
+  .xlist{margin:0 0 12px;padding-left:19px;font-size:15px;color:var(--ink-dim);line-height:1.65}
+  .xlist li{margin-bottom:8px}
+  .xnote{font-size:13.5px !important;color:var(--ink-faint) !important;
+    border-top:1px solid var(--rule);padding-top:12px;margin-top:14px !important}
+  .xfoot{text-align:center;color:var(--ink-faint);font-size:14px;margin:34px 0 0}
+  .xfoot a{color:var(--blue);text-decoration:none;font-weight:600}
+  @media(max-width:620px){.explain{padding:36px 20px 50px}.xh{font-size:28px}}
 </style>
 </head>
 <body>
@@ -160,6 +223,7 @@
     <div class="credit">
       your video never leaves this device
     </div>
+    <a class="howlink" href="#how">How it works &darr;</a>
   </div>
 </header>
 
@@ -228,6 +292,112 @@
     </div>
   </aside>
 </div>
+
+<section class="explain" id="how">
+  <h2 class="xh">How it works</h2>
+  <p class="xlead">No sensors, no markers, no app. One camera and some geometry.</p>
+
+  <ol class="steps">
+    <li>
+      <span class="num">1</span>
+      <h3>The camera finds your body</h3>
+      <p>A pretrained model called <b>MediaPipe Pose Landmarker</b> looks at each video frame and
+      returns <b>33 points</b> on your body — shoulder, elbow, wrist, hip, knee, ankle, and so on.
+      It runs about 30 times a second, on your own device.</p>
+    </li>
+    <li>
+      <span class="num">2</span>
+      <h3>Points become angles</h3>
+      <p>Three points make an angle. Shoulder, elbow and wrist give your elbow angle; hip, knee and
+      ankle give your knee bend. Heights are divided by your own standing height, so a tall player
+      and a short player can be compared fairly.</p>
+    </li>
+    <li>
+      <span class="num">3</span>
+      <h3>Two moments get measured</h3>
+      <p>Not the whole shot — just the two that matter. The <b>deepest point of your dip</b>, where
+      your knees and hips are most bent, and the <b>frame you release the ball</b>, found by
+      tracking when your wrist stops rising and your arm is fully extended.</p>
+    </li>
+    <li>
+      <span class="num">4</span>
+      <h3>Your numbers meet the research</h3>
+      <p>Each measurement is compared to published values from real players, then scored by how far
+      off you are: <b class="g">green</b> within one standard deviation, <b class="a">amber</b> one
+      to two, <b class="r">red</b> beyond two. That is why a dot turns red — not a guess, a distance.</p>
+    </li>
+  </ol>
+
+  <div class="xgrid">
+    <div class="xcard">
+      <h3>What it measures</h3>
+      <ul class="meas">
+        <li><span class="mtop">Elbow height<b class="tag y">predicts makes</b></span><span class="mdesc">How high you set the ball before pushing</span></li>
+        <li><span class="mtop">Release angle<b class="tag y">predicts makes</b></span><span class="mdesc">How steep your shot leaves your hand</span></li>
+        <li><span class="mtop">Hip angle<b class="tag y">predicts makes</b></span><span class="mdesc">How upright you stay</span></li>
+        <li><span class="mtop">Knee angle<b class="tag n">no effect</b></span><span class="mdesc">How deep you dip</span></li>
+        <li><span class="mtop">Elbow angle<b class="tag n">no effect</b></span><span class="mdesc">How folded your arm is</span></li>
+        <li><span class="mtop">Release height<b class="tag n">untested</b></span><span class="mdesc">How high you let go</span></li>
+      </ul>
+      <p class="xnote">The three marked <b>predicts makes</b> separated made shots from missed ones in
+      a study of 580 attempts. Knee bend and elbow angle — the two things most coached — did not.
+      Pros also sit near a <b>60°</b> elbow, not the 90° usually taught.</p>
+    </div>
+
+    <div class="xcard">
+      <h3>Where the targets come from</h3>
+      <p>Two peer-reviewed studies by Cabarkapa et al. (2022), both using a single side-on camera —
+      the same method as this tool:</p>
+      <ul class="xlist">
+        <li><b>10 professional players, 150 shots</b> — the reference values you are scored against.
+          <a href="https://doi.org/10.3390/jfmk7040078">doi:10.3390/jfmk7040078</a></li>
+        <li><b>29 players, 580 shots</b> — made versus missed, which is how we know which variables
+          matter. <a href="https://doi.org/10.3390/biomechanics2030028">doi:10.3390/biomechanics2030028</a></li>
+      </ul>
+      <p class="xnote">Every number, its source, and its uncertainty is listed in
+      <code>reference/shooting_reference.json</code>.</p>
+    </div>
+
+    <div class="xcard wide">
+      <h3>The experiment behind it</h3>
+      <p>A machine-learning model was trained on <b>580 labelled shots</b> from the public
+      <a href="https://github.com/mlsedigital/SPL-Open-Data">MLSE SPL Open Data</a> release to
+      predict whether a shot goes in, from form alone. Tested two ways, it gave two different
+      answers:</p>
+      <table class="xtable res">
+        <tr><th>How it was tested</th><th>Score</th><th>What it means</th></tr>
+        <tr><td>Random 5-fold cross-validation</td><td class="v">AUC 0.668</td><td>Looks like a real finding</td></tr>
+        <tr><td>Hold out an entire shooter</td><td class="v bad">AUC 0.492</td><td>A coin flip</td></tr>
+      </table>
+      <p>Random folds scatter one person's shots across both training and testing. The model learned
+      to recognise <b>who was shooting</b> — each player has a characteristic elbow height and a
+      different hit rate — rather than what a good shot looks like. Shown a new person, it knew
+      nothing. That mistake is called <b>data leakage</b>, and the honest test is the second row.</p>
+      <p class="xnote">This is why the tool compares you against published reference values and
+      against your own past shots, instead of claiming to predict whether a shot will go in.
+      Full write-up in <code>RESULTS.md</code>.</p>
+    </div>
+
+    <div class="xcard">
+      <h3>Your video never leaves</h3>
+      <p>Everything runs inside your browser. No upload, no server, no account, no recording kept.
+      Close the tab and nothing remains. The page is static files — there is nowhere for a video to
+      go even if it wanted to.</p>
+    </div>
+
+    <div class="xcard">
+      <h3>What it can't tell you</h3>
+      <p>Matching these numbers makes you resemble the players in those studies. <b>Nobody has shown
+      it makes you shoot better</b> — the research describes players, it does not test changes. A
+      webcam is also rougher than lab equipment, so treat small differences as noise. Not coaching
+      advice, not medical advice.</p>
+    </div>
+  </div>
+
+  <p class="xfoot">Code, data and the full write-up:
+    <a href="https://github.com/vaibhav-chunduri/zeromiss-ai">github.com/vaibhav-chunduri/zeromiss-ai</a>
+  </p>
+</section>
 
 <script type="module">
 import { PoseLandmarker, FilesetResolver, DrawingUtils }
