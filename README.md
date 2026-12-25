@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" width="64" alt="" />
+
 # ZeroMiss AI
 
 Measures basketball shooting mechanics from a single side-on camera and scores them against

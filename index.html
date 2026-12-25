@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="docs/logo.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -16,13 +17,13 @@
     --ink:#0f172a;
     --ink-dim:#475569;
     --ink-faint:#94a3b8;
-    --blue:#3483f9;
-    --blue-dark:#2563d8;
+    --blue:#f8701a;
+    --blue-dark:#dc4708;
     --good:#15803d;
     --good-bg:#dcfce7;
     --warn:#b45309;
     --warn-bg:#fef3c7;
-    --bad:#dc2626;
+    --bad:#d11a2a;
     --bad-bg:#fee2e2;
     --shadow:0 2px 8px rgba(15,23,42,.04),0 12px 32px rgba(15,23,42,.05);
     --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
@@ -35,6 +36,8 @@
 
   header{padding:34px 40px 26px;text-align:center}
   .masthead{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .lockup{display:flex;align-items:center;gap:13px}
+  .logo{width:54px;height:54px;flex:none;display:block}
   h1{font-family:var(--round);font-size:44px;font-weight:600;margin:0;letter-spacing:-.5px;line-height:1.1}
   h1 em{font-style:normal;color:var(--blue)}
   .standfirst{color:var(--ink-dim);max-width:46ch;margin:4px auto 0;font-size:17px;line-height:1.55}
@@ -65,7 +68,7 @@
   button:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
   button.go{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700;
     box-shadow:0 4px 0 0 var(--blue-dark);padding:13px 30px}
-  button.go:hover:not(:disabled){background:#4a91fa}
+  button.go:hover:not(:disabled){background:#ff8536}
   button.go:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 0 var(--blue-dark)}
 
   .label-row{margin-top:18px;padding:20px 22px;background:var(--card);border:1px solid var(--rule);
@@ -121,7 +124,7 @@
   .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;background:#cbd5e1}
   .dot.good{background:var(--good)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
   .t1{color:var(--blue);font-size:9.5px;font-weight:700;letter-spacing:.5px;margin-left:7px;
-    vertical-align:1.5px;white-space:nowrap;background:#e8f1fe;border-radius:999px;padding:3px 8px}
+    vertical-align:1.5px;white-space:nowrap;background:#ffedd5;border-radius:999px;padding:3px 8px}
   .muted{color:var(--ink-faint)}
   .miss{color:var(--ink-faint);font-size:11.5px;font-style:italic}
 
@@ -146,7 +149,10 @@
 <header>
   <div class="masthead">
     <div>
-      <h1>ZeroMiss<em> AI</em></h1>
+      <div class="lockup">
+        <img class="logo" src="docs/logo.svg" alt="" width="54" height="54" />
+        <h1>ZeroMiss<em> AI</em></h1>
+      </div>
       <p class="standfirst">
         Point a camera at yourself and shoot. Green means good, red means fix it.
       </p>

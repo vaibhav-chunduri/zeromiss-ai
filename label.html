@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="docs/logo.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -11,10 +12,10 @@
   :root{
     --paper:#fffdf8; --card:#ffffff; --rule:#e2e8f0;
     --ink:#0f172a; --ink-dim:#475569; --ink-faint:#94a3b8;
-    --blue:#3483f9; --blue-dark:#2563d8;
+    --blue:#f8701a; --blue-dark:#dc4708;
     --good:#15803d; --good-bg:#dcfce7;
     --warn:#b45309; --warn-bg:#fef3c7;
-    --bad:#dc2626;  --bad-bg:#fee2e2;
+    --bad:#d11a2a;  --bad-bg:#fee2e2;
     --shadow:0 2px 8px rgba(15,23,42,.04),0 12px 32px rgba(15,23,42,.05);
     --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
     --round:Fredoka,"Poppins",system-ui,sans-serif;
@@ -24,6 +25,8 @@
   body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
   header{padding:30px 40px 22px;display:flex;justify-content:space-between;align-items:flex-end;gap:28px;flex-wrap:wrap}
   h1{font-family:var(--round);font-size:34px;font-weight:600;margin:0;letter-spacing:-.4px}
+  .lockup{display:flex;align-items:center;gap:11px}
+  .logo{width:40px;height:40px;flex:none;display:block}
   h1 em{font-style:normal;color:var(--blue)}
   .sub{color:var(--ink-dim);font-size:16px;margin:5px 0 0;max-width:60ch}
   .counter{font-size:13px;color:var(--ink-faint);text-align:right;line-height:1.7;font-weight:500}
@@ -72,7 +75,7 @@
         justify-content:center;font-size:12px;font-weight:600;color:var(--ink-faint);
         cursor:pointer;background:#f8fafc}
   .cell:hover{background:#f1f5f9}
-  .cell.cur{border-color:var(--blue);color:var(--blue);box-shadow:0 0 0 2px #dbeafe}
+  .cell.cur{border-color:var(--blue);color:var(--blue);box-shadow:0 0 0 2px #ffe0c2}
   .cell.make{background:var(--good-bg);color:var(--good);border-color:#bbf7d0}
   .cell.miss{background:var(--bad-bg);color:var(--bad);border-color:#fecaca}
   .cell.skip{background:#f1f5f9;color:var(--ink-faint)}
@@ -90,7 +93,10 @@
 
 <header>
   <div>
-    <h1>Label your shots</h1>
+    <div class="lockup">
+      <img class="logo" src="docs/logo.svg" alt="" width="40" height="40" />
+      <h1>Label your shots</h1>
+    </div>
     <p class="sub">Watch each shot and press a number key. Much faster than clicking.</p>
   </div>
   <div class="counter"><b id="cDone">0</b> / <span id="cTotal">0</span> labelled<br /><span id="cMade">0 made</span></div>
