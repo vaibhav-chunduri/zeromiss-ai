@@ -235,11 +235,11 @@
   .mtable td{padding:10px 16px 10px 0;border-top:none;border-bottom:1px solid var(--rule);
              color:var(--ink-dim);vertical-align:top;text-align:left;white-space:normal;
              font-size:14.5px;font-weight:400}
-  .mtable td:first-child{color:var(--ink-dim);font-weight:400}
+  .mtable td:first-child{color:var(--ink);font-weight:400}
   .mtable tr:last-child td{border-bottom:none}
   .mtable td b{color:var(--ink);font-weight:600}
-  .mtable td.ok{color:var(--good);font-weight:600;white-space:nowrap}
-  .mtable td.no{color:var(--bad);font-weight:600;white-space:nowrap}
+  .mtable td.ok{color:var(--good);white-space:nowrap}
+  .mtable td.no{color:var(--bad);white-space:nowrap}
   .xcard i{font-style:italic}
   .xnote{font-size:13.5px !important;color:var(--ink-faint) !important;
     border-top:1px solid var(--rule);padding-top:12px;margin-top:14px !important}
@@ -419,206 +419,218 @@
 
 <section class="explain" id="method" hidden>
   <h2 class="xh">Methodology</h2>
-  <p class="xlead">The measurement pipeline, the provenance of every target value, and the
-     checks run to try to break the result.</p>
+  <p class="xlead">How the measurements are taken, where every target number comes from, and
+     what I did to try to prove my own results wrong.</p>
 
   <div class="xgrid">
 
     <div class="xcard wide">
       <span class="mnum">01 — Instrumentation</span>
-      <h3>Pose estimation and feature extraction</h3>
-      <p>A convolutional pose model returns 33 anatomical landmarks per frame from a single
-      sagittal (side-on) view at 30–60 fps, running on-device. Joint angles are computed from
-      landmark triplets: shoulder–elbow–wrist for elbow flexion, hip–knee–ankle for knee
-      flexion, shoulder–hip–knee for trunk inclination.</p>
-      <p>Pixel coordinates are corrected for frame aspect ratio before any angle is taken. An
-      uncorrected ratio biases every angle toward the longer image axis, and the bias is
-      silent — the numbers stay plausible while being systematically wrong.</p>
-      <p>Linear measures are normalised by the shooter's own standing height, estimated from
-      the image, so that elbow and release height are dimensionless and comparable across
-      body sizes.</p>
+      <h3>How the measurements are taken</h3>
+      <p>A pose model finds 33 points on the body in every frame of video, from one camera set
+      up side-on, at 30 to 60 frames a second. It all runs on the device. Angles come from
+      three points at a time: shoulder, elbow and wrist give the elbow angle, hip, knee and
+      ankle give the knee.</p>
+      <p>Before any angle is calculated I convert the coordinates back into pixels. The model
+      reports x as a fraction of the frame width and y as a fraction of its height, so if you
+      use those numbers directly, every angle gets pulled toward whichever side of the frame
+      is longer. Nothing looks broken when this happens. That is what makes it dangerous.</p>
+      <p>Heights are divided by the shooter's own standing height, measured from the video, so
+      elbow height and release height are ratios. That way a tall player and a short player
+      can be compared.</p>
     </div>
 
     <div class="xcard wide">
       <span class="mnum">02 — Scale reference</span>
-      <h3>Estimating standing height, and a failure that only real footage exposed</h3>
-      <p>Standing height is the <b>median</b> stature over frames passing four gates: head and
-      both feet in view, knee extension above 170°, arms below shoulder height, and raw
-      stature above a floor value. Frames failing the gates are discarded, and if too few
-      qualify the tool returns no estimate rather than guessing.</p>
-      <p>The median is deliberate. An earlier implementation used the maximum, on the
-      reasoning that the tallest observed frame must be the most upright. In practice the
-      landmark model extrapolates joints past the image boundary, so with the feet near the
-      lower edge it returned a stature of <b>1631 px for a shooter measuring 641 px</b>. Every
-      normalised height was then roughly 2.5× too small, placing the release at hip level.</p>
-      <p>Because the maximum is the most outlier-sensitive statistic available, the error was
-      invisible to synthetic test cases — all of which passed — and appeared only on recorded
-      video. Switching the estimator to a gated median resolved it.</p>
+      <h3>Measuring standing height, and the bug that took me a while to find</h3>
+      <p>Standing height is the median of the frames where the person is standing up straight.
+      A frame only counts if the head and both feet are visible, the knee is straighter than
+      170°, the arms are down, and the raw height is above a minimum. If too few frames
+      qualify, the tool gives no answer rather than guessing.</p>
+      <p>I used the maximum at first. My reasoning was that the tallest frame has to be the
+      most upright one, which sounds right. It isn't. The pose model guesses at joints that go
+      past the edge of the frame, and in my footage my feet were near the bottom edge, so it
+      returned a height of 1631 pixels for someone who measured 641. Every height ratio then
+      came out about 2.5 times too small, and the tool decided I was releasing the ball at hip
+      height.</p>
+      <p>The maximum is the statistic most easily wrecked by one bad frame, which is exactly
+      why it failed. None of my tests caught it, because they all ran on made-up data where
+      nothing ever leaves the frame. Only real video found it. Taking the median of the good
+      frames fixed it.</p>
     </div>
 
     <div class="xcard wide">
       <span class="mnum">03 — Event detection</span>
-      <h3>Locating the load and release frames</h3>
-      <p>Two frames are extracted per attempt with no operator input: the load, taken as the
-      minimum knee angle, and the release, detected from the wrist trajectory. Nothing marks
-      the shot by hand, so the segmentation is reproducible rather than a judgement call.</p>
-      <p>Every extracted attempt is passed through an anatomical plausibility filter — elbow
-      height, release height and all four angles must fall inside fixed bounds. Attempts
-      outside those bounds are rejected automatically and never reach the scoring stage.</p>
+      <h3>Finding the shot inside the video</h3>
+      <p>Two frames matter per shot: the bottom of the dip, which is the smallest knee angle,
+      and the release, which comes from the path of the wrist. I never mark either one by
+      hand, so the same video always gives the same answer.</p>
+      <p>Every shot is then checked against anatomical limits. Elbow height, release height
+      and all four angles have to land in a sensible range. Anything outside gets thrown out
+      before it can be scored, and the tool says which measurement was the problem rather than
+      failing quietly.</p>
     </div>
 
     <div class="xcard wide">
       <span class="mnum">04 — Reference values</span>
-      <h3>Provenance, and a two-tier scoring rule</h3>
-      <p>Target values come from two 2022 studies by Cabarkapa et al., selected because their
-      capture method matches this one: a single camera in the sagittal plane.</p>
+      <h3>Where the target numbers come from</h3>
+      <p>Every target comes from two 2022 papers by Cabarkapa et al. I picked these two because
+      they filmed players the same way this tool does, with a single camera from the side, so
+      the numbers should be measuring the same thing.</p>
       <ul class="xlist">
-        <li><b>10 professional players, 150 attempts</b> — the target means and standard
-          deviations. <a href="https://doi.org/10.3390/jfmk7040078">doi:10.3390/jfmk7040078</a></li>
-        <li><b>29 players, 580 attempts</b> — made versus missed, which establishes which
-          variables carry any association with outcome.
+        <li>10 professional players, 150 shots — the target averages and standard deviations.
+          <a href="https://doi.org/10.3390/jfmk7040078">doi:10.3390/jfmk7040078</a></li>
+        <li>29 players, 580 shots — made against missed, which is how I know which
+          measurements are actually linked to the ball going in.
           <a href="https://doi.org/10.3390/biomechanics2030028">doi:10.3390/biomechanics2030028</a></li>
       </ul>
-      <p>Variables are split into two tiers and treated differently. <b>Tier 1</b> — elbow
-      height, release angle, trunk angle — has a demonstrated association with whether the
-      shot goes in. <b>Tier 2</b> — knee angle, elbow angle, release height — are professional
-      population norms with no demonstrated link to outcome. Tier 2 variables are reported and
-      explicitly labelled as unvalidated rather than scored as though they predicted anything.</p>
-      <p>Scoring is a z-score against the published standard deviation: within 1 SD, 1–2 SD,
-      beyond 2 SD. Using the reported SD instead of an arbitrary tolerance gives the pass band
-      a defined meaning — the interval containing roughly two thirds of measured professionals.</p>
+      <p>I split the six measurements into two groups and treat them differently. Elbow height,
+      release angle and trunk angle have a measured link to whether the shot goes in, so those
+      get scored. Knee angle, elbow angle and release height are just things professionals
+      happen to do, with no evidence they predict anything, so the tool shows them and labels
+      them untested instead of presenting them as targets.</p>
+      <p>Scoring is a z-score against the standard deviation reported in the paper: inside 1
+      SD, 1 to 2 SD, past 2 SD. Using the paper's own spread instead of a tolerance I made up
+      means green actually means something — you are inside the range where about two thirds
+      of the measured professionals were.</p>
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">05 — External validation</span>
-      <h3>Cross-checking the feature definitions against an independent dataset</h3>
-      <p>Features were re-derived from the MLSE Sport Performance Lab open release — 580
-      labelled free throws from 5 shooters, captured by markerless 3D motion capture with ball
-      tracking. This is a different instrument, a different population and a different
-      laboratory, so agreement is evidence that the 2D feature definitions are measuring what
-      the papers measured.</p>
+      <span class="mnum">05 — External check</span>
+      <h3>Testing the measurements against a completely different dataset</h3>
+      <p>I rebuilt the same six measurements from another source: the MLSE Sport Performance
+      Lab's public release of 580 labelled free throws from 5 shooters, recorded with
+      markerless 3D motion capture and ball tracking. Different equipment, different people,
+      different lab. If my 2D definitions are measuring what the papers measured, the numbers
+      should land in roughly the same place.</p>
       <div class="mscroll">
       <table class="mtable">
-        <thead><tr><th>Variable</th><th>Re-derived (3D capture)</th><th>Published professionals</th><th></th></tr></thead>
+        <thead><tr><th>Measurement</th><th>Rebuilt from 3D capture</th><th>Published professionals</th><th></th></tr></thead>
         <tbody>
-          <tr><td><b>Elbow height</b></td><td>0.70–0.73</td><td>0.701 ± 0.085</td><td class="ok">agrees</td></tr>
-          <tr><td><b>Release angle</b></td><td>55–60°</td><td>60.8 ± 6.3°</td><td class="ok">agrees</td></tr>
-          <tr><td><b>Knee angle</b></td><td>114–116°</td><td>121.5 ± 8.8°</td><td class="ok">agrees</td></tr>
-          <tr><td><b>Elbow angle</b></td><td>74–81°</td><td>61.9 ± 13.7°</td><td class="ok">agrees</td></tr>
-          <tr><td><b>Release height</b></td><td>1.05–1.08</td><td>1.307 ± 0.067</td><td class="no">discrepant</td></tr>
+          <tr><td>Elbow height</td><td>0.70–0.73</td><td>0.701 ± 0.085</td><td class="ok">agrees</td></tr>
+          <tr><td>Release angle</td><td>55–60°</td><td>60.8 ± 6.3°</td><td class="ok">agrees</td></tr>
+          <tr><td>Knee angle</td><td>114–116°</td><td>121.5 ± 8.8°</td><td class="ok">agrees</td></tr>
+          <tr><td>Elbow angle</td><td>74–81°</td><td>61.9 ± 13.7°</td><td class="ok">agrees</td></tr>
+          <tr><td>Release height</td><td>1.05–1.08</td><td>1.307 ± 0.067</td><td class="no">does not</td></tr>
         </tbody>
       </table>
       </div>
-      <p>Four of five agree within approximately one standard deviation. Release height does
-      not, and the gap is too large to attribute to noise. The most likely explanation is a
-      definitional difference — the paper may track the ball where this pipeline tracks the
-      wrist — but that is unresolved. <b>Release height is therefore measured and displayed
-      but never scored</b>, pending resolution.</p>
+      <p>Four of the five land within about one standard deviation, which I did not take for
+      granted given that nothing about the two setups is the same. Release height does not, and
+      the gap is far too big to blame on noise. My best guess is that the paper tracks the ball
+      where I track the wrist, but I have not confirmed that. Until I do, the tool measures
+      release height and displays it, and never scores it.</p>
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">06 — Validation experiment</span>
-      <h3>The same data gives opposite answers depending on how it is cross-validated</h3>
-      <p>Using the 580-attempt dataset, logistic regression and gradient boosting were trained
-      to predict make versus miss from form alone, evaluated under two cross-validation
-      schemes and tested against a permutation null.</p>
+      <span class="mnum">06 — The experiment</span>
+      <h3>The result that changed how the whole tool works</h3>
+      <p>I used the 580-shot dataset to test the obvious question: can you tell whether a shot
+      went in from the form alone? I fit logistic regression and gradient boosting, scored
+      them with AUC, and checked them against a permutation test.</p>
       <div class="mscroll">
       <table class="mtable">
-        <thead><tr><th>Evaluation scheme</th><th>AUC</th><th>p</th><th>Interpretation</th></tr></thead>
+        <thead><tr><th>How it was tested</th><th>AUC</th><th>p</th><th>What it means</th></tr></thead>
         <tbody>
-          <tr><td><b>5-fold random CV</b></td><td><b>0.668</b></td><td>0.003</td><td>appears to be a real finding</td></tr>
-          <tr><td><b>Leave-one-shooter-out</b></td><td><b>0.492</b></td><td>0.56</td><td>indistinguishable from chance</td></tr>
-          <tr><td>Within one shooter (n = 210)</td><td>0.592</td><td>0.060</td><td>suggestive, not significant</td></tr>
+          <tr><td>5-fold random CV</td><td>0.668</td><td>0.003</td><td>looks like a real finding</td></tr>
+          <tr><td>Leave-one-shooter-out</td><td>0.492</td><td>0.56</td><td>no better than guessing</td></tr>
+          <tr><td>Within one shooter (n = 210)</td><td>0.592</td><td>0.060</td><td>points somewhere, not significant</td></tr>
         </tbody>
       </table>
       </div>
-      <p>Random folds scatter a single shooter's attempts across both training and test sets.
-      The classifier can then identify <i>who is shooting</i> — each shooter has a
-      characteristic elbow height and release angle — and because the five differ in hit rate,
-      identity alone predicts the outcome without encoding anything about shooting technique.
-      Holding out an entire shooter removes that leakage and the effect disappears: AUC 0.492
-      is marginally worse than a coin flip.</p>
-      <p>The flattering number would have been reported as significant at p = 0.003. It is an
-      artifact of the validation scheme, and it is documented here rather than discarded
-      because it is the finding that determined the design: <b>a fixed form template does not
-      transfer between shooters</b>, which is why the tool scores a shooter against published
-      ranges and against their own previous attempts rather than asserting a universal
-      template.</p>
-      <p>This does not contradict the published result. A population-level difference in means
-      can be real while carrying no predictive power for an individual attempt; those are
-      separate claims and conflating them is the error this experiment was built to detect.</p>
+      <p>The first row looks like a finding. It is not one. Random folds put the same shooter's
+      shots in both the training set and the test set, so the model can simply learn who is
+      shooting — everyone has their own typical elbow height and release angle — and because
+      the five shooters make shots at different rates, knowing who it is already predicts the
+      outcome. None of that has anything to do with shooting technique.</p>
+      <p>When I hold out an entire shooter instead, so the model has never seen that person,
+      the effect disappears. An AUC of 0.492 is slightly worse than a coin flip.</p>
+      <p>If I had only run the first test I would have reported p = 0.003 and been wrong. I
+      kept it here because it is the result that decided how the tool works. One form template
+      does not carry across shooters, so the tool scores you against published ranges and
+      against your own earlier shots, instead of claiming there is a single correct way to
+      shoot.</p>
+      <p>This does not contradict the paper. A real difference in averages across a group can
+      be true at the same time as being useless for predicting one individual shot. Those are
+      two different claims, and mixing them up is the mistake this experiment was built to
+      catch.</p>
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">07 — Confound control</span>
-      <h3>Testing candidate effects against session order</h3>
-      <p>The pipeline was then exercised end to end on footage recorded for the purpose, with
-      every attempt hand-labelled as made or missed through a dedicated annotation interface
-      built for the task. This is the stage that exposed the scale-reference failure in §02.</p>
-      <p>Group differences are evaluated by two-sided permutation test over 10,000 shuffles
-      rather than a t-test, which avoids a distributional assumption that a sample of this size
-      cannot support. Every candidate effect is additionally regressed against shot index,
-      because a single uninterrupted recording session confounds fatigue with form.</p>
-      <p>The check earned its place immediately. One variable showed a clean group difference
-      and then proved to track session order (<b>r = −0.57</b>), with the effect vanishing in
-      the second half of the session; it is treated as confounded. A second variable held in
-      both halves independently and is treated as the credible lead. The drift column is now a
-      permanent part of the analysis output rather than a one-off check.</p>
+      <span class="mnum">07 — Confound check</span>
+      <h3>Checking my own footage for an effect that isn't really there</h3>
+      <p>I then ran the whole pipeline on video I recorded myself, and labelled every shot by
+      hand as a make or a miss using a page I wrote for the job. This is the stage that turned
+      up the height bug in 02.</p>
+      <p>To compare makes against misses I use a two-sided permutation test with 10,000
+      shuffles rather than a t-test. A permutation test does not assume the data is shaped any
+      particular way, which matters a lot when you do not have many shots.</p>
+      <p>I also check every measurement against the order the shots were taken in, because all
+      of them came from one session, so getting tired is tangled up with anything else I might
+      find.</p>
+      <p>That check paid off immediately. One measurement looked like a clean difference
+      between makes and misses, then turned out to track shot order at r = −0.57 and to vanish
+      completely in the second half of the session, so I treat it as fatigue rather than a real
+      effect. A second measurement held up in both halves on its own, so that is the one worth
+      following. The drift column is now part of the output every time, instead of something I
+      checked once.</p>
     </div>
 
     <div class="xcard wide">
       <span class="mnum">08 — Study design</span>
-      <h3>Sample size chosen by simulation, not by convention</h3>
-      <p>Required sample size was estimated by Monte Carlo simulation of the measured effect
-      size under a session-order confound, rather than taken from a rule of thumb.</p>
-      <p>The governing result: under an uncorrected confound, a naive test's false-positive
-      rate <b>rises</b> with sample size rather than falling — reaching roughly 29% at n = 200 —
-      while an order-adjusted test holds at the nominal 5%. A blocked design with rest between
-      blocks holds the false-positive rate at nominal even under naive analysis, and reaches
-      high power at a realistic number of attempts.</p>
-      <p>The collection protocol was revised accordingly: four blocks with rest between them,
-      rather than one continuous session. Collecting more data under the original protocol
-      would have made a spurious result more likely, not less.</p>
+      <h3>Working out how many shots I would actually need</h3>
+      <p>Rather than guess a number, I simulated it, using the effect size I measured and
+      adding in the session-order problem from 07.</p>
+      <p>The result that mattered: if you do not correct for the drift, collecting more data
+      makes things worse instead of better. The false positive rate climbs as the sample grows
+      and reaches about 29% at 200 shots, while a test that accounts for shot order stays at
+      5%. Splitting the shooting into blocks with rest in between holds it at 5% even with no
+      correction at all.</p>
+      <p>So I changed how I collect the data: four blocks with breaks, rather than one long
+      session. Without that change, shooting more would only have made a fake result more
+      likely.</p>
     </div>
 
     <div class="xcard wide">
       <span class="mnum">09 — Constraints</span>
-      <h3>What the system refuses to do</h3>
+      <h3>What the tool refuses to do</h3>
       <ul class="xlist">
-        <li>No within-shooter outcome model is fitted below <b>40</b> fully measured,
-          labelled attempts. Below that threshold the tool reports that it cannot answer
-          instead of returning a number.</li>
-        <li>Measurements outside anatomical bounds are discarded at extraction, not scored.</li>
-        <li>Tier 2 variables are labelled unvalidated and are never presented as predictive.</li>
-        <li>Release height is displayed but excluded from scoring while the discrepancy in
-          §05 is unresolved.</li>
-        <li>All computation is client-side. No footage is transmitted or retained.</li>
+        <li>It will not fit a model of your makes until it has 40 fully measured, labelled
+          shots. Below that it says it cannot answer, instead of printing a number that cannot
+          mean anything.</li>
+        <li>Measurements outside anatomical limits are dropped at extraction, not scored.</li>
+        <li>The three untested measurements are labelled untested and are never presented as
+          predictive.</li>
+        <li>Release height is displayed but left out of scoring while the disagreement in 05
+          is unresolved.</li>
+        <li>Everything runs in the browser. No video is uploaded or saved anywhere.</li>
       </ul>
     </div>
 
     <div class="xcard wide">
       <span class="mnum">10 — Limitations</span>
-      <h3>Known threats to validity</h3>
+      <h3>What could still be wrong with all of this</h3>
       <ul class="xlist">
-        <li>The angle convention is inferred from the published figures, not quoted. If the
-          inference is wrong, elbow and knee comparisons invert.</li>
+        <li>The angle convention is my reading of the papers, not something they state
+          outright. If I have read it backwards, the elbow and knee comparisons invert.</li>
         <li>The reference professionals were filmed at 120 fps on a calibrated camera 10 m
-          away and perpendicular to the shooting plane. A webcam at 30–60 fps is a
-          substantially noisier instrument and no error budget relating the two has been
-          established.</li>
-        <li>The two reference studies used different populations — professional and
-          recreational — and their values are blended here by necessity.</li>
-        <li>Standing-height estimation from the image carries a few percent of error that
-          propagates into every normalised height.</li>
-        <li>Five shooters is a small number of groups; leave-one-shooter-out over 5 folds is a
-          noisy estimate (SD 0.076 across folds).</li>
-        <li>Everything here is observational. No causal claim is available from any of it.</li>
+          away and square to the shooting plane. A webcam is a much noisier instrument, and I
+          have not worked out how much error that adds.</li>
+        <li>The two papers used different people — professionals in one, recreational players
+          in the other — and I am mixing their numbers because there is nothing better
+          available.</li>
+        <li>Standing height is estimated from the image and carries a few percent of error,
+          which passes straight into every height ratio.</li>
+        <li>Five shooters is not many groups. Leaving one out at a time across 5 folds gives a
+          noisy estimate, with an SD of 0.076 across folds.</li>
+        <li>All of this is observational. Nothing here shows that changing your form toward
+          these numbers will make you shoot better.</li>
       </ul>
     </div>
 
   </div>
 
-  <p class="xfoot">Code, test suite and full write-up:
+  <p class="xfoot">Code, tests and the full write-up:
     <a href="https://github.com/vaibhav-chunduri/zeromiss-ai">github.com/vaibhav-chunduri/zeromiss-ai</a>
   </p>
 </section>
