@@ -51,6 +51,27 @@
   .tabs .tab:active{transform:none}
   .tabs .tab.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.1)}
 
+  .hero{max-width:1100px;margin:4px auto 0;padding:8px 34px 26px;
+    display:grid;grid-template-columns:270px minmax(0,1fr);gap:30px;align-items:center}
+  .heroimg{width:100%;height:auto;display:block;border-radius:20px;box-shadow:var(--shadow)}
+  .herotext .standfirst{margin:0 0 16px;max-width:46ch;text-align:left;font-size:19px;color:var(--ink)}
+  .legend{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+  .legend li{display:flex;align-items:center;gap:10px;font-size:14.5px;color:var(--ink-dim)}
+  .legend b{color:var(--ink);font-weight:600}
+  .legend .d{width:13px;height:13px;border-radius:50%;flex:none}
+  .legend .d.good{background:var(--good)} .legend .d.warn{background:var(--warn)}
+  .legend .d.bad{background:var(--bad)}  .legend .d.na{background:#cbd5e1}
+  .herocap{font-size:14px;color:var(--ink-faint);margin:0 0 12px;max-width:62ch;line-height:1.6}
+  .herotext .credit{text-align:left;margin:0}
+  @media(max-width:820px){
+    .hero{grid-template-columns:1fr;gap:20px;justify-items:center;text-align:center}
+    .heroimg{max-width:230px}
+    .herotext .standfirst,.herocap{text-align:center;margin-left:auto;margin-right:auto}
+    .legend{justify-items:start;display:inline-grid;text-align:left}
+    .legend li{align-items:flex-start}
+    .legend .d{margin-top:5px}
+    .herotext .credit{text-align:center}
+  }
   .wrap{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:22px;align-items:start;
     padding:6px 34px 40px;max-width:1360px;margin:0 auto}
   @media(max-width:1060px){.wrap{grid-template-columns:1fr}}
@@ -227,14 +248,27 @@
       <button class="tab" data-view="how">How it works</button>
     </nav>
 
-    <p class="standfirst tool-only">
-      Point a camera at yourself and shoot. Green means good, red means fix it.
-    </p>
-    <div class="credit tool-only">
-      your video never leaves this device
-    </div>
   </div>
 </header>
+
+<div class="hero tool-only">
+  <img class="heroimg" src="docs/hero.jpg" width="644" height="1040"
+       alt="A frame from a recorded shot with the overlay drawn on: the wrist dot red, the elbow amber, the hip and knee green." />
+  <div class="herotext">
+    <p class="standfirst">Point a camera at yourself and shoot. Green means good, red means fix it.</p>
+    <ul class="legend">
+      <li><span class="d good"></span><b>Green</b> — inside the range real players shoot in</li>
+      <li><span class="d warn"></span><b>Amber</b> — drifting out, worth watching</li>
+      <li><span class="d bad"></span><b>Red</b> — well outside it, fix this one first</li>
+      <li><span class="d na"></span><b>Grey</b> — tracked, but not scored</li>
+    </ul>
+    <p class="herocap">A real frame from a recorded shot, scored by the same code the live
+      tool runs. The wrist is red because this release is steeper and lower than the
+      reference; the elbow is amber because the ball starts a little high; the hips and
+      knees are green, inside the professional range.</p>
+    <p class="credit">your video never leaves this device</p>
+  </div>
+</div>
 
 <div class="wrap">
   <section class="stage-col">
