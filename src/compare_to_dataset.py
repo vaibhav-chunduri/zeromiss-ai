@@ -3,13 +3,16 @@ Put your own shots next to 580 labelled free throws and the published
 professional means.
 
 Takes an export from the browser tool (or output from analyze_clip.py) and
-answers three questions:
+answers four questions:
 
   1. Where do you sit, per variable, against 580 real shots and against the
      professional reference? Reported as a percentile, not a verdict.
   2. How repeatable are you, compared with the five shooters in the dataset?
      This is a fair comparison because their spread is measured the same way.
-  3. Does YOUR form predict YOUR makes? The leave-one-shooter-out experiment in
+  3. Which variables differ between your makes and your misses, and does each
+     one also drift across the recording? A single session confounds fatigue
+     with form, so the drift is reported next to the difference.
+  4. Does YOUR form predict YOUR makes? The leave-one-shooter-out experiment in
      RESULTS.md showed a universal model does not transfer between shooters,
      and that the only configuration with any signal was within a single
      shooter. This is that test, run on you.
@@ -66,6 +69,8 @@ def load_shots(path):
         keep = {f: r.get(f) for f in FEATURES}
         keep["outcome"] = r.get("outcome")
         keep["participant"] = r.get("participant")
+        # Kept so the make/miss section can test for drift across a session.
+        keep["t_release"] = r.get("t_release")
         out.append(keep)
     return out
 
@@ -154,6 +159,109 @@ def section_consistency(mine, data, lines):
     lines.append("\nNote: a 2021 study of skilled shooters found release-angle variability "
                  "had **no** relationship to shooting performance. Low spread here is "
                  "descriptive, not proof of anything.\n")
+
+
+def _pearson(xs, ys):
+    """Correlation coefficient. Stdlib only, so this runs without scipy."""
+    n = len(xs)
+    if n < 3:
+        return float("nan")
+    mx, my = stats.mean(xs), stats.mean(ys)
+    sx = math.sqrt(sum((x - mx) ** 2 for x in xs))
+    sy = math.sqrt(sum((y - my) ** 2 for y in ys))
+    if sx == 0 or sy == 0:
+        return float("nan")
+    return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / (sx * sy)
+
+
+def _perm_p(a, b, n_perm, seed):
+    """Two-sided permutation test on the difference of means.
+
+    No distributional assumption, which matters at n ~ 20: it asks how often a
+    random relabelling of the same numbers produces a gap this big.
+    """
+    import random
+    obs = abs(stats.mean(a) - stats.mean(b))
+    pool = list(a) + list(b)
+    k = len(a)
+    rng = random.Random(seed)
+    hits = 0
+    for _ in range(n_perm):
+        rng.shuffle(pool)
+        if abs(stats.mean(pool[:k]) - stats.mean(pool[k:])) >= obs:
+            hits += 1
+    return (hits + 1) / (n_perm + 1)
+
+
+def section_makes_vs_misses(mine, lines, seed=0, permutations=10000):
+    """Per-variable make-vs-miss comparison, with the session-drift confound.
+
+    Deliberately separate from the model section: this is descriptive and runs
+    at any sample size, where the model refuses below MIN_FOR_MODEL. It reports
+    six comparisons, so a single p = 0.04 among them is roughly what chance
+    produces; the drift column is there because a single recording session
+    confounds fatigue with form.
+    """
+    lines.append("## What separates your makes from your misses\n")
+    labelled = [r for r in mine if r.get("outcome")]
+    makes = [r for r in labelled if r["outcome"] == "make"]
+    misses = [r for r in labelled if r["outcome"] != "make"]
+    if len(makes) < 3 or len(misses) < 3:
+        lines.append(f"_Need at least 3 of each; have {len(makes)} made and "
+                     f"{len(misses)} missed._\n")
+        return
+
+    kinds = {}
+    for r in misses:
+        kinds[r["outcome"]] = kinds.get(r["outcome"], 0) + 1
+    if kinds:
+        spread = ", ".join(f"{v} {k}" for k, v in sorted(kinds.items(), key=lambda kv: -kv[1]))
+        lines.append(f"Made **{len(makes)}** of **{len(labelled)}**. Misses: {spread}.\n")
+        if len(kinds) == 1:
+            lines.append(f"Every miss went the same way (**{next(iter(kinds))}**). One "
+                         "failure mode is easier to diagnose than a scatter, and it tells "
+                         "you which direction to look in below.\n")
+
+    times = [r.get("t_release") for r in labelled]
+    have_t = all(isinstance(t, (int, float)) and math.isfinite(t) for t in times)
+
+    lines.append("| Variable | Made | Missed | Difference | p (permutation) | Drifts over session |")
+    lines.append("|---|---|---|---|---|---|")
+    for f in FEATURES:
+        a = finite(makes, f)
+        b = finite(misses, f)
+        if len(a) < 3 or len(b) < 3:
+            continue
+        p = _perm_p(a, b, permutations, seed)
+        drift = "--"
+        if have_t:
+            pairs = [(r["t_release"], r[f]) for r in labelled
+                     if isinstance(r.get(f), (int, float)) and math.isfinite(r[f])]
+            rho = _pearson([p[0] for p in pairs], [p[1] for p in pairs])
+            if math.isfinite(rho):
+                drift = f"**r = {rho:+.2f}**" if abs(rho) > 0.5 else f"r = {rho:+.2f}"
+        lines.append(
+            f"| {LABEL[f]}{' *' if f in TIER1 else ''} "
+            f"| {fmt(stats.mean(a), f)} ± {fmt(stats.stdev(a), f)} "
+            f"| {fmt(stats.mean(b), f)} ± {fmt(stats.stdev(b), f)} "
+            f"| {stats.mean(a) - stats.mean(b):+.3f} "
+            f"| {p:.4f} "
+            f"| {drift} |")
+
+    lines.append(f"\nSix comparisons on {len(labelled)} shots. At that count one p below "
+                 "0.05 is roughly what chance alone produces, so treat a single small "
+                 "number as a lead to re-test, not a finding.\n")
+    if have_t:
+        lines.append("The last column is how strongly a variable drifts across the "
+                     "recording. If a variable drifts **and** your make rate drifts, the "
+                     "make/miss gap may be fatigue rather than form — bolded whenever "
+                     "|r| > 0.5. The fix is to record across separate sessions.\n")
+        half = len(labelled) // 2
+        order = sorted(labelled, key=lambda r: r["t_release"])
+        early = sum(1 for r in order[:half] if r["outcome"] == "make") / half
+        late = sum(1 for r in order[half:] if r["outcome"] == "make") / (len(order) - half)
+        lines.append(f"Your make rate: **{early:.0%}** over the first half of the "
+                     f"recording, **{late:.0%}** over the second.\n")
 
 
 def section_personal_model(mine, lines, seed=0, permutations=1000):
@@ -270,6 +378,7 @@ def main():
 
     section_position(mine, data, lines)
     section_consistency(mine, data, lines)
+    section_makes_vs_misses(mine, lines, args.seed, max(args.permutations, 10000))
     section_personal_model(mine, lines, args.seed, args.permutations)
 
     lines.append("---\n")
