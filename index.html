@@ -185,7 +185,8 @@
   .steps b{color:var(--ink);font-weight:600}
   .steps b.g{color:var(--good)} .steps b.a{color:var(--warn)} .steps b.r{color:var(--bad)}
 
-  .xgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+  .xgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;
+         align-items:start}
   .xcard{background:var(--card);border:1px solid var(--rule);border-radius:20px;
     box-shadow:var(--shadow);padding:24px 26px 26px}
   .xcard.wide{grid-column:1/-1}
@@ -404,7 +405,7 @@
   <p class="xlead">Where every target comes from, and how the tool was tested on real footage.</p>
 
   <div class="xgrid">
-    <div class="xcard">
+    <div class="xcard wide">
       <h3>Where the numbers come from</h3>
       <p>Two 2022 studies by Cabarkapa et al., both filming players side-on with one camera —
       the same way this tool works:</p>
