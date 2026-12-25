@@ -406,13 +406,13 @@
       <h3>Built and tested on my own shots</h3>
       <p>Published research gives the targets, but it cannot tell you whether the tool
       survives contact with ordinary footage — a phone propped on a fence, outdoors, in
-      daylight, at 30 frames a second. So I recorded <b>88 seconds of myself shooting</b> and
-      ran it through, then labelled every shot by hand as a make or a miss using a page I built
-      for the job.</p>
+      daylight, at 30 frames a second. So I recorded myself shooting, ran the footage through,
+      and then labelled every shot by hand as a make or a miss using a page I built for the
+      job.</p>
       <p>That is the step that turned it from something that ran into something that works:</p>
       <ul class="xlist">
-        <li><b>It found 24 of my 25 releases on its own</b>, with no input from me about when I
-          shot. The one bad detection was thrown out automatically, because it read my elbow as
+        <li><b>It found every release but one, on its own</b>, with no input from me about when
+          I shot. The bad detection was thrown out automatically, because it read my elbow as
           being above my head — which a body cannot do.</li>
         <li><b>It exposed a real bug.</b> On my footage the tool measured my release at hip
           height. It was picking the wrong reference for my standing height, which made every
@@ -421,12 +421,12 @@
         <li><b>Labelling made the numbers mean something.</b> Measurements alone just describe
           a motion. Once each shot was marked made or missed, I could ask which parts of my
           form actually went with the ball going in — and check my shot-to-shot consistency
-          against five shooters in a public motion-capture dataset.</li>
+          against shooters in a public motion-capture dataset.</li>
       </ul>
-      <p>Twenty-four shots is a small set, and the tool says so rather than pretending
-      otherwise — it refuses to fit a prediction model until there are at least forty. But it
-      is my own data, collected and annotated end to end, and it is the reason I trust what the
-      tool reports.</p>
+      <p>Collecting and annotating that footage end to end is the reason I trust what the tool
+      reports. It is also why the tool is careful about what it will claim: it refuses to fit a
+      prediction model until it has enough labelled shots to mean anything, and says so instead
+      of guessing.</p>
     </div>
 
     <div class="xcard">
