@@ -9,7 +9,7 @@ real time, and the panel tells you which thing to fix first.
 Runs entirely in your browser. No upload, no server, no account — the video never leaves the
 machine.
 
-**[Try it live](https://USERNAME.github.io/zeromiss-ai/)** — needs a webcam; nothing is uploaded.
+**[Try it live](https://vaibhav-chunduri.github.io/zeromiss-ai/)** — needs a webcam; nothing is uploaded.
 
 ![The interface: live measurements against published reference values, and a ranked list of
 what to change](docs/interface.png)
