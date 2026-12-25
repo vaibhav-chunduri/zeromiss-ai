@@ -242,6 +242,7 @@
     <nav class="tabs" aria-label="Sections">
       <button class="tab on" data-view="tool" aria-current="page">Tool</button>
       <button class="tab" data-view="how">How it works</button>
+      <button class="tab" data-view="method">Methodology</button>
     </nav>
 
     <p class="standfirst tool-only">
@@ -389,6 +390,24 @@
     </div>
 
     <div class="xcard">
+      <h3>Your video never leaves</h3>
+      <p>Everything runs inside your browser. No upload, no server, no account, nothing saved.
+      Close the tab and it's gone.</p>
+    </div>
+
+  </div>
+
+  <p class="xfoot">Code and full write-up:
+    <a href="https://github.com/vaibhav-chunduri/zeromiss-ai">github.com/vaibhav-chunduri/zeromiss-ai</a>
+  </p>
+</section>
+
+<section class="explain" id="method" hidden>
+  <h2 class="xh">Methodology</h2>
+  <p class="xlead">Where every target comes from, and how the tool was tested on real footage.</p>
+
+  <div class="xgrid">
+    <div class="xcard">
       <h3>Where the numbers come from</h3>
       <p>Two 2022 studies by Cabarkapa et al., both filming players side-on with one camera —
       the same way this tool works:</p>
@@ -425,15 +444,9 @@
       of guessing.</p>
     </div>
 
-    <div class="xcard">
-      <h3>Your video never leaves</h3>
-      <p>Everything runs inside your browser. No upload, no server, no account, nothing saved.
-      Close the tab and it's gone.</p>
-    </div>
-
   </div>
 
-  <p class="xfoot">Code and full write-up:
+  <p class="xfoot">Code, test suite and full write-up:
     <a href="https://github.com/vaibhav-chunduri/zeromiss-ai">github.com/vaibhav-chunduri/zeromiss-ai</a>
   </p>
 </section>
@@ -896,7 +909,7 @@ btnNums.onclick=()=>{
 <script>
 /* Two views, one page. The hash is the address so a link to #how opens there. */
 (function(){
-  const views = {tool:document.querySelector(".wrap"), how:document.getElementById("how")};
+  const views = {tool:document.querySelector(".wrap"), how:document.getElementById("how"), method:document.getElementById("method")};
   const toolOnly = [...document.querySelectorAll(".tool-only")];
   const tabs = [...document.querySelectorAll(".tab")];
   function show(v){
@@ -908,8 +921,8 @@ btnNums.onclick=()=>{
       t.classList.toggle("on", on);
       if(on) t.setAttribute("aria-current","page"); else t.removeAttribute("aria-current");
     });
-    const want = v === "tool" ? " " : "#how";
-    if(location.hash !== want) history.replaceState(null, "", v === "tool" ? location.pathname : "#how");
+    const want = v === "tool" ? "" : "#" + v;
+    if(location.hash !== want) history.replaceState(null, "", v === "tool" ? location.pathname : want);
     scrollTo(0,0);
   }
   tabs.forEach(t => t.addEventListener("click", () => show(t.dataset.view)));
