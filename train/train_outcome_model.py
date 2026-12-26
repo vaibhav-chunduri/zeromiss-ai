@@ -119,7 +119,7 @@ def main():
         cv, cv_groups = StratifiedKFold(n_splits=folds, shuffle=True, random_state=args.seed), None
         label = f"{folds}-fold random CV"
         if len(uniq) > 1:
-            label += "  [WARNING: mixes shooters — a model can learn WHO rather than WHAT;" \
+            label += "  [WARNING: mixes shooters, so a model can learn WHO rather than WHAT;" \
                      " rerun with --by-shooter]"
 
     models = {

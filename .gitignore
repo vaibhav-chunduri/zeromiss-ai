@@ -5,7 +5,7 @@ venv/
 .DS_Store
 .pytest_cache/
 
-# Pose model weights — download with the curl command in the README
+# Pose model weights, downloaded with the curl command in the README
 models/*.task
 
 # Your own footage and exports. Do not commit video of people without consent.

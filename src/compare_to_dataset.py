@@ -254,7 +254,7 @@ def section_makes_vs_misses(mine, lines, seed=0, permutations=10000):
     if have_t:
         lines.append("The last column is how strongly a variable drifts across the "
                      "recording. If a variable drifts **and** your make rate drifts, the "
-                     "make/miss gap may be fatigue rather than form — bolded whenever "
+                     "make/miss gap may be fatigue rather than form. Bolded whenever "
                      "|r| > 0.5. The fix is to record across separate sessions.\n")
         half = len(labelled) // 2
         order = sorted(labelled, key=lambda r: r["t_release"])
@@ -281,7 +281,7 @@ def section_personal_model(mine, lines, seed=0, permutations=1000):
             f"{MIN_FOR_MODEL} fully measured, labelled shots before the result means "
             f"anything, and really wants 150+. You have {len(usable)}.\n>\n"
             f"> For scale: on 210 shots from one shooter in the public dataset the result "
-            f"was AUC 0.592 at p = 0.060 — suggestive and still not significant. Below "
+            f"was AUC 0.592 at p = 0.060, suggestive and still not significant. Below "
             f"{MIN_FOR_MODEL} the confidence interval is wider than the effect.\n")
         return
     if makes < 5 or len(usable) - makes < 5:
@@ -325,7 +325,7 @@ def section_personal_model(mine, lines, seed=0, permutations=1000):
 
     if p > 0.05:
         lines.append("**No detectable link between your form and your makes.** That is a "
-                     "real result, and the expected one — hold out a whole shooter in the "
+                     "real result, and the expected one. Hold out a whole shooter in the "
                      "public data and the signal disappears entirely (AUC 0.492). Report "
                      "it as a null, not as a failure.\n")
     else:
@@ -335,7 +335,7 @@ def section_personal_model(mine, lines, seed=0, permutations=1000):
                      "held-out session before making the claim.\n")
 
     clf = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)).fit(X, y)
-    lines.append("\nStandardised coefficients (full fit, not cross-validated — unstable at "
+    lines.append("\nStandardised coefficients (full fit, not cross-validated, unstable at "
                  "this sample size, do not read a causal story into the signs):\n")
     for f, c in sorted(zip(FEATURES, clf[-1].coef_[0]), key=lambda kv: -abs(kv[1])):
         lines.append(f"- `{f}`{' *' if f in TIER1 else ''}: {c:+.3f}")

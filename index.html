@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
-<title>ZeroMiss AI — shooting form, measured</title>
+<title>ZeroMiss AI: shooting form, measured</title>
 <style>
   :root{
     /* palette taken from crackd.it: cream ground, white cards, friendly blue */
@@ -278,7 +278,7 @@
   <section class="stage-col">
     <div class="stage">
       <span class="chip tl" id="chipState">camera off</span>
-      <span class="chip tr" id="chipLive">&mdash;</span>
+      <span class="chip tr" id="chipLive">-</span>
       <span class="chip bl" id="chipCal">stand still, feet in frame</span>
       <video id="video" playsinline muted></video>
       <canvas id="canvas" width="1280" height="720"></canvas>
@@ -302,7 +302,7 @@
     </p>
 
     <div class="label-row" id="labelRow">
-      <p><b>Shot <span id="labelN">1</span></b> &mdash; did it go in?</p>
+      <p><b>Shot <span id="labelN">1</span></b>: did it go in?</p>
       <div class="opts">
         <button class="made" data-outcome="make">Made it</button>
         <button data-outcome="short">Short</button>
@@ -342,23 +342,24 @@
 
 <section class="explain" id="how">
   <h2 class="xh">How it works</h2>
-  <p class="xlead">A camera, a body-tracking model, and numbers from the best shooters.</p>
+  <p class="xlead">How the tool gets from a video of you shooting to a red or green dot on
+     your elbow.</p>
 
   <figure class="shotfig">
     <img src="docs/hero.jpg" width="644" height="1040"
          alt="A frame from a recorded shot with dots on the joints: the wrist red, the elbow amber, the hip and knee green." />
     <figcaption>
       <h3>This is what it does</h3>
-      <p>A real shot, scored by the tool. Each dot is a joint, coloured by how far that part of
-         your form sits from what the best shooters do.</p>
+      <p>A real shot, scored by the tool. Each dot is a joint, coloured by how far that part
+         of your form sits from what the best shooters do.</p>
       <ul class="legend">
-        <li><span class="d good"></span><b>Green</b> — matches the best shooters</li>
-        <li><span class="d warn"></span><b>Amber</b> — drifting out</li>
-        <li><span class="d bad"></span><b>Red</b> — well off, fix this first</li>
-        <li><span class="d na"></span><b>Grey</b> — tracked, but not scored</li>
+        <li><span class="d good"></span>Green: matches the best shooters</li>
+        <li><span class="d warn"></span>Amber: drifting out</li>
+        <li><span class="d bad"></span>Red: well off, fix this first</li>
+        <li><span class="d na"></span>Grey: tracked, but not scored</li>
       </ul>
-      <p class="xnote">Here: the release is too steep (red), the ball starts a little high
-         (amber), and the legs are fine (green).</p>
+      <p class="xnote">In this one the release is too steep (red), the ball starts a little
+         high (amber), and the legs are fine (green).</p>
     </figcaption>
   </figure>
 
@@ -366,28 +367,29 @@
     <li>
       <span class="num">1</span>
       <h3>It finds your body</h3>
-      <p>A machine learning model that recognises human bodies picks out
-      <b>33 points</b> on you — shoulder, elbow, wrist, hip, knee, ankle — about 30 times a
-      second, from plain video. No sensors, no special suit.</p>
+      <p>A machine learning model that recognises human bodies picks out 33 points on you
+      (shoulder, elbow, wrist, hip, knee, ankle) about 30 times a second, from plain video.
+      No sensors and no special suit.</p>
     </li>
     <li>
       <span class="num">2</span>
       <h3>It turns points into angles</h3>
-      <p>Three points make an angle, so shoulder–elbow–wrist gives your elbow bend. Heights get
-      divided by your own height, so a tall player and a short player can be compared fairly.</p>
+      <p>Three points make an angle, so your shoulder, elbow and wrist together give the bend
+      in your elbow. Heights get divided by your own height, which is what lets a tall player
+      and a short player be compared fairly.</p>
     </li>
     <li>
       <span class="num">3</span>
       <h3>It finds the right moment</h3>
-      <p>Only two frames matter: the bottom of your dip, and the instant you let go. The tool
-      finds them on its own by watching your wrist and knees — you never have to tell it when
-      you shot.</p>
+      <p>Only two frames matter. One is the bottom of your dip and the other is the instant
+      you let go. The tool picks out both on its own by watching your wrist and your knees, so
+      you never have to tell it when you shot.</p>
     </li>
     <li>
       <span class="num">4</span>
       <h3>It compares you to the best shooters</h3>
-      <p>Your numbers go up against measurements of professional players. Close to them is
-      green, a bit off is amber, well off is red.</p>
+      <p>Your numbers then go up against measurements of professional players. Close to them
+      is green, a bit off is amber, well off is red.</p>
     </li>
   </ol>
 
@@ -402,19 +404,19 @@
         <li><span class="mtop">Elbow bend<b class="tag n">no effect</b></span><span class="mdesc">How folded your arm is</span></li>
         <li><span class="mtop">Release height<b class="tag n">untested</b></span><span class="mdesc">How high you let go</span></li>
       </ul>
-      <p class="xnote">In a study of 580 shots, the top three told made shots apart from missed
-      ones. <b>Knee bend and elbow bend did not</b> — the two things coaches drill most. Pros
-      also shoot with about a <b>60°</b> elbow, not the 90° everyone teaches.</p>
+      <p class="xnote">In a study of 580 shots, the top three told made shots apart from
+      missed ones. Knee bend and elbow bend did not, and those happen to be the two things
+      coaches drill most. The same study found pros shoot with roughly a 60° elbow instead of
+      the 90° everyone gets taught.</p>
     </div>
 
     <div class="xcard">
       <h3>Your video never leaves</h3>
-      <p>Everything runs inside your browser. No upload, no server, no account, nothing saved.
-      Close the tab and it's gone.</p>
+      <p>Everything runs inside your browser. There is no upload, no server and no account.
+      Close the tab and it is gone.</p>
     </div>
 
   </div>
-
 </section>
 
 <section class="explain" id="method" hidden>
@@ -425,80 +427,81 @@
   <div class="xgrid">
 
     <div class="xcard wide">
-      <span class="mnum">01 — Instrumentation</span>
+      <span class="mnum">01. Instrumentation</span>
       <h3>How the measurements are taken</h3>
       <p>A pose model finds 33 points on the body in every frame of video, from one camera set
-      up side-on, at 30 to 60 frames a second. It all runs on the device. Angles come from
-      three points at a time: shoulder, elbow and wrist give the elbow angle, hip, knee and
-      ankle give the knee.</p>
-      <p>Before any angle is calculated I convert the coordinates back into pixels. The model
-      reports x as a fraction of the frame width and y as a fraction of its height, so if you
-      use those numbers directly, every angle gets pulled toward whichever side of the frame
-      is longer. Nothing looks broken when this happens. That is what makes it dangerous.</p>
+      up side on, at 30 to 60 frames a second. It all runs on the device. Angles come from
+      three points at a time. Shoulder, elbow and wrist give the elbow angle, and hip, knee
+      and ankle give the knee.</p>
+      <p>Before any angle gets calculated I convert the coordinates back into pixels. The
+      model reports x as a fraction of the frame width and y as a fraction of its height, so
+      using those numbers directly pulls every angle toward whichever side of the frame is
+      longer. Nothing looks broken when this happens. That is what makes it dangerous.</p>
       <p>Heights are divided by the shooter's own standing height, measured from the video, so
-      elbow height and release height are ratios. That way a tall player and a short player
-      can be compared.</p>
+      that elbow height and release height come out as ratios. A tall player and a short
+      player can then be compared.</p>
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">02 — Scale reference</span>
+      <span class="mnum">02. Scale reference</span>
       <h3>Measuring standing height, and the bug that took me a while to find</h3>
       <p>Standing height is the median of the frames where the person is standing up straight.
       A frame only counts if the head and both feet are visible, the knee is straighter than
-      170°, the arms are down, and the raw height is above a minimum. If too few frames
-      qualify, the tool gives no answer rather than guessing.</p>
+      170°, the arms are down, and the raw height clears a minimum. If too few frames qualify,
+      the tool gives no answer at all rather than guessing.</p>
       <p>I used the maximum at first. My reasoning was that the tallest frame has to be the
-      most upright one, which sounds right. It isn't. The pose model guesses at joints that go
-      past the edge of the frame, and in my footage my feet were near the bottom edge, so it
-      returned a height of 1631 pixels for someone who measured 641. Every height ratio then
-      came out about 2.5 times too small, and the tool decided I was releasing the ball at hip
-      height.</p>
+      most upright one, which sounds right until you try it. The pose model guesses at joints
+      that go past the edge of the frame, and in my footage my feet were near the bottom edge,
+      so it returned a height of 1631 pixels for someone who measured 641. Every height ratio
+      then came out about 2.5 times too small, and the tool decided I was releasing the ball
+      at hip height.</p>
       <p>The maximum is the statistic most easily wrecked by one bad frame, which is exactly
-      why it failed. None of my tests caught it, because they all ran on made-up data where
-      nothing ever leaves the frame. Only real video found it. Taking the median of the good
-      frames fixed it.</p>
+      why it failed. None of my tests caught it. They all ran on made up data where nothing
+      ever leaves the frame, so only real video found it. Taking the median of the good frames
+      fixed it.</p>
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">03 — Event detection</span>
+      <span class="mnum">03. Event detection</span>
       <h3>Finding the shot inside the video</h3>
-      <p>Two frames matter per shot: the bottom of the dip, which is the smallest knee angle,
-      and the release, which comes from the path of the wrist. I never mark either one by
-      hand, so the same video always gives the same answer.</p>
-      <p>Every shot is then checked against anatomical limits. Elbow height, release height
+      <p>Two frames matter per shot. One is the bottom of the dip, which is the smallest knee
+      angle, and the other is the release, which comes from the path of the wrist. I never
+      mark either one by hand, so the same video always gives the same answer.</p>
+      <p>Every shot then gets checked against anatomical limits. Elbow height, release height
       and all four angles have to land in a sensible range. Anything outside gets thrown out
-      before it can be scored, and the tool says which measurement was the problem rather than
+      before it can be scored, and the tool says which measurement was the problem instead of
       failing quietly.</p>
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">04 — Reference values</span>
+      <span class="mnum">04. Reference values</span>
       <h3>Where the target numbers come from</h3>
-      <p>Every target comes from two 2022 papers by Cabarkapa et al. I picked these two because
-      they filmed players the same way this tool does, with a single camera from the side, so
-      the numbers should be measuring the same thing.</p>
+      <p>Every target comes from two 2022 papers by Cabarkapa et al. I picked these two
+      because they filmed players the same way this tool does, with a single camera from the
+      side, so the numbers should be measuring the same thing.</p>
       <ul class="xlist">
-        <li>10 professional players, 150 shots — the target averages and standard deviations.
+        <li>10 professional players, 150 shots. This is where the target averages and
+          standard deviations come from.
           <a href="https://doi.org/10.3390/jfmk7040078">doi:10.3390/jfmk7040078</a></li>
-        <li>29 players, 580 shots — made against missed, which is how I know which
-          measurements are actually linked to the ball going in.
+        <li>29 players, 580 shots, made against missed. This is how I know which measurements
+          are actually linked to the ball going in.
           <a href="https://doi.org/10.3390/biomechanics2030028">doi:10.3390/biomechanics2030028</a></li>
       </ul>
-      <p>I split the six measurements into two groups and treat them differently. Elbow height,
-      release angle and trunk angle have a measured link to whether the shot goes in, so those
-      get scored. Knee angle, elbow angle and release height are just things professionals
-      happen to do, with no evidence they predict anything, so the tool shows them and labels
-      them untested instead of presenting them as targets.</p>
+      <p>I split the six measurements into two groups and treat them differently. Elbow
+      height, release angle and trunk angle have a measured link to whether the shot goes in,
+      so those get scored. Knee angle, elbow angle and release height are just things
+      professionals happen to do, with no evidence that they predict anything. The tool shows
+      those and labels them untested rather than presenting them as targets.</p>
       <p>Scoring is a z-score against the standard deviation reported in the paper: inside 1
       SD, 1 to 2 SD, past 2 SD. Using the paper's own spread instead of a tolerance I made up
-      means green actually means something — you are inside the range where about two thirds
-      of the measured professionals were.</p>
+      means green actually means something. You are inside the range where about two thirds of
+      the measured professionals were.</p>
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">05 — External check</span>
+      <span class="mnum">05. External check</span>
       <h3>Testing the measurements against a completely different dataset</h3>
-      <p>I rebuilt the same six measurements from another source: the MLSE Sport Performance
+      <p>I rebuilt the same six measurements from another source, the MLSE Sport Performance
       Lab's public release of 580 labelled free throws from 5 shooters, recorded with
       markerless 3D motion capture and ball tracking. Different equipment, different people,
       different lab. If my 2D definitions are measuring what the papers measured, the numbers
@@ -507,25 +510,25 @@
       <table class="mtable">
         <thead><tr><th>Measurement</th><th>Rebuilt from 3D capture</th><th>Published professionals</th><th></th></tr></thead>
         <tbody>
-          <tr><td>Elbow height</td><td>0.70–0.73</td><td>0.701 ± 0.085</td><td class="ok">agrees</td></tr>
-          <tr><td>Release angle</td><td>55–60°</td><td>60.8 ± 6.3°</td><td class="ok">agrees</td></tr>
-          <tr><td>Knee angle</td><td>114–116°</td><td>121.5 ± 8.8°</td><td class="ok">agrees</td></tr>
-          <tr><td>Elbow angle</td><td>74–81°</td><td>61.9 ± 13.7°</td><td class="ok">agrees</td></tr>
-          <tr><td>Release height</td><td>1.05–1.08</td><td>1.307 ± 0.067</td><td class="no">does not</td></tr>
+          <tr><td>Elbow height</td><td>0.70 to 0.73</td><td>0.701 ± 0.085</td><td class="ok">agrees</td></tr>
+          <tr><td>Release angle</td><td>55 to 60°</td><td>60.8 ± 6.3°</td><td class="ok">agrees</td></tr>
+          <tr><td>Knee angle</td><td>114 to 116°</td><td>121.5 ± 8.8°</td><td class="ok">agrees</td></tr>
+          <tr><td>Elbow angle</td><td>74 to 81°</td><td>61.9 ± 13.7°</td><td class="ok">agrees</td></tr>
+          <tr><td>Release height</td><td>1.05 to 1.08</td><td>1.307 ± 0.067</td><td class="no">does not</td></tr>
         </tbody>
       </table>
       </div>
       <p>Four of the five land within about one standard deviation, which I did not take for
-      granted given that nothing about the two setups is the same. Release height does not, and
-      the gap is far too big to blame on noise. My best guess is that the paper tracks the ball
-      where I track the wrist, but I have not confirmed that. Until I do, the tool measures
-      release height and displays it, and never scores it.</p>
+      granted given that nothing about the two setups is the same. Release height does not,
+      and the gap is far too big to blame on noise. My best guess is that the paper tracks the
+      ball where I track the wrist, but I have not confirmed that. Until I do, the tool
+      measures release height and displays it, and never scores it.</p>
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">06 — The experiment</span>
+      <span class="mnum">06. The experiment</span>
       <h3>The result that changed how the whole tool works</h3>
-      <p>I used the 580-shot dataset to test the obvious question: can you tell whether a shot
+      <p>I used the 580 shot dataset to test the obvious question: can you tell whether a shot
       went in from the form alone? I fit logistic regression and gradient boosting, scored
       them with AUC, and checked them against a permutation test.</p>
       <div class="mscroll">
@@ -538,18 +541,17 @@
         </tbody>
       </table>
       </div>
-      <p>The first row looks like a finding. It is not one. Random folds put the same shooter's
-      shots in both the training set and the test set, so the model can simply learn who is
-      shooting — everyone has their own typical elbow height and release angle — and because
-      the five shooters make shots at different rates, knowing who it is already predicts the
-      outcome. None of that has anything to do with shooting technique.</p>
+      <p>The first row looks like a finding. It is not one. Random folds put the same
+      shooter's shots in both the training set and the test set, so the model can simply learn
+      who is shooting. Everyone has their own typical elbow height and release angle, and
+      because the five shooters make shots at different rates, knowing who it is already
+      predicts the outcome. None of that has anything to do with shooting technique.</p>
       <p>When I hold out an entire shooter instead, so the model has never seen that person,
       the effect disappears. An AUC of 0.492 is slightly worse than a coin flip.</p>
-      <p>If I had only run the first test I would have reported p = 0.003 and been wrong. I
-      kept it here because it is the result that decided how the tool works. One form template
-      does not carry across shooters, so the tool scores you against published ranges and
-      against your own earlier shots, instead of claiming there is a single correct way to
-      shoot.</p>
+      <p>Had I only run the first test I would have reported p = 0.003 and been wrong. I kept
+      it here because it is the result that decided how the tool works. One form template does
+      not carry across shooters, so the tool scores you against published ranges and against
+      your own earlier shots rather than claiming there is a single correct way to shoot.</p>
       <p>This does not contradict the paper. A real difference in averages across a group can
       be true at the same time as being useless for predicting one individual shot. Those are
       two different claims, and mixing them up is the mistake this experiment was built to
@@ -557,7 +559,7 @@
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">07 — Confound check</span>
+      <span class="mnum">07. Confound check</span>
       <h3>Checking my own footage for an effect that isn't really there</h3>
       <p>I then ran the whole pipeline on video I recorded myself, and labelled every shot by
       hand as a make or a miss using a page I wrote for the job. This is the stage that turned
@@ -565,34 +567,33 @@
       <p>To compare makes against misses I use a two-sided permutation test with 10,000
       shuffles rather than a t-test. A permutation test does not assume the data is shaped any
       particular way, which matters a lot when you do not have many shots.</p>
-      <p>I also check every measurement against the order the shots were taken in, because all
-      of them came from one session, so getting tired is tangled up with anything else I might
-      find.</p>
+      <p>I also check every measurement against the order the shots were taken in. All of them
+      came from one session, so getting tired is tangled up with anything else I might find.</p>
       <p>That check paid off immediately. One measurement looked like a clean difference
-      between makes and misses, then turned out to track shot order at r = −0.57 and to vanish
-      completely in the second half of the session, so I treat it as fatigue rather than a real
-      effect. A second measurement held up in both halves on its own, so that is the one worth
-      following. The drift column is now part of the output every time, instead of something I
-      checked once.</p>
+      between makes and misses, then turned out to track shot order at r = -0.57 and to vanish
+      completely in the second half of the session, so I treat it as fatigue rather than a
+      real effect. A second measurement held up in both halves on its own, so that is the one
+      worth following. The drift column is now part of the output every time, instead of
+      something I checked once.</p>
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">08 — Study design</span>
+      <span class="mnum">08. Study design</span>
       <h3>Working out how many shots I would actually need</h3>
       <p>Rather than guess a number, I simulated it, using the effect size I measured and
-      adding in the session-order problem from 07.</p>
+      adding in the session order problem from 07.</p>
       <p>The result that mattered: if you do not correct for the drift, collecting more data
       makes things worse instead of better. The false positive rate climbs as the sample grows
       and reaches about 29% at 200 shots, while a test that accounts for shot order stays at
       5%. Splitting the shooting into blocks with rest in between holds it at 5% even with no
       correction at all.</p>
-      <p>So I changed how I collect the data: four blocks with breaks, rather than one long
-      session. Without that change, shooting more would only have made a fake result more
-      likely.</p>
+      <p>So I changed how I collect the data. It is four blocks with breaks now, rather than
+      one long session. Without that change, shooting more would only have made a fake result
+      more likely.</p>
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">09 — Constraints</span>
+      <span class="mnum">09. Constraints</span>
       <h3>What the tool refuses to do</h3>
       <ul class="xlist">
         <li>It will not fit a model of your makes until it has 40 fully measured, labelled
@@ -608,7 +609,7 @@
     </div>
 
     <div class="xcard wide">
-      <span class="mnum">10 — Limitations</span>
+      <span class="mnum">10. Limitations</span>
       <h3>What could still be wrong with all of this</h3>
       <ul class="xlist">
         <li>The angle convention is my reading of the papers, not something they state
@@ -616,8 +617,8 @@
         <li>The reference professionals were filmed at 120 fps on a calibrated camera 10 m
           away and square to the shooting plane. A webcam is a much noisier instrument, and I
           have not worked out how much error that adds.</li>
-        <li>The two papers used different people — professionals in one, recreational players
-          in the other — and I am mixing their numbers because there is nothing better
+        <li>The two papers used different people, professionals in one and recreational
+          players in the other, and I am mixing their numbers because there is nothing better
           available.</li>
         <li>Standing height is estimated from the image and carries a few percent of error,
           which passes straight into every height ratio.</li>
@@ -874,7 +875,7 @@ function renderTable(src,isFrozen){
   hdrMode.textContent = isFrozen ? `shot ${shots.length}` : "live";
   tblBody.innerHTML = ORDER.map(k=>{
     const m=META[k], v=src?.[k], {s,r}=grade(k,v);
-    const f=x=>isFinite(x)?x.toFixed(m.dp):"—";
+    const f=x=>isFinite(x)?x.toFixed(m.dp):"-";
     const why = isFinite(v) ? "" :
       (k==="elbow_height"||k==="release_height") ? '<span class="miss">stand still first</span>'
       : k==="knee_angle" ? '<span class="miss">legs hidden</span>'
@@ -885,7 +886,7 @@ function renderTable(src,isFrozen){
       <td class="v muted">${f(r?.t)}${m.unit}</td>
       <td class="v muted">±${f(r?.sd)}</td></tr>`;
   }).join("") + `<tr><td class="muted"><span class="dot"></span>Shoulder angle</td>
-      <td class="v muted">${isFinite(src?.shoulder)?src.shoulder.toFixed(1):"—"}°</td>
+      <td class="v muted">${isFinite(src?.shoulder)?src.shoulder.toFixed(1):"-"}°</td>
       <td class="v muted" colspan="2">not scored</td></tr>`;
 }
 
@@ -901,7 +902,7 @@ function renderCues(src,isFrozen){
         <span class="m">${lo?m.lowWhy:m.highWhy}</span></li>`;
     });
   cuesEl.innerHTML = items.length ? items.join("")
-    : `<li class="good">Looking good &mdash; everything is in range.
+    : `<li class="good">Looking good. Everything is in range.
        <span class="m">You match the players in the studies. That is not a promise the ball goes in, but nothing is obviously off.</span></li>`;
 }
 
@@ -949,7 +950,7 @@ async function init(){
 function cameraUnavailableReason(){
   if(!window.isSecureContext || !navigator.mediaDevices?.getUserMedia){
     return `This page is open as <kbd>${location.protocol}</kbd>, and browsers only allow camera
-      access over <kbd>https</kbd> or <kbd>localhost</kbd>. Fix it in two commands &mdash; in Terminal,
+      access over <kbd>https</kbd> or <kbd>localhost</kbd>. Two commands fix it. In Terminal,
       from the project folder:<br>
       <kbd style="color:var(--ink)">python3 -m http.server 8000</kbd><br>
       then open <kbd style="color:var(--ink)">http://localhost:8000</kbd> in your browser.`;
@@ -1016,9 +1017,9 @@ function loop(){
       if(!frozen) statusEl.innerHTML = !f.ok
         ? `<span class="alert">Shooting arm not clearly in frame.</span> Your shoulder, elbow and wrist all need to be visible.`
         : cal
-        ? `Tracking your <b>${hand}</b> side. Height reference set — shoot when ready.` +
+        ? `Tracking your <b>${hand}</b> side. Height reference set, so shoot when ready.` +
           (f.seen.knee ? "" : ` <span class="alert">Knee angle paused</span> while your legs are out of frame.`)
-        : `<span class="alert">Stand upright with your whole body in frame</span> — head and feet both visible — for a moment. ` +
+        : `<span class="alert">Stand upright with your whole body in frame</span>, head and feet both visible, for a moment. ` +
           `That fixes the floor and your height, which elbow height is measured against.`;
 
       const ri=detectRelease();
@@ -1030,7 +1031,7 @@ function loop(){
         setTimeout(()=>chipState.classList.remove("fired"),1200);
         renderLog(); document.getElementById("btnExport").disabled=false;
         askForLabel(shot);
-        statusEl.innerHTML=`<b>Shot ${shots.length} captured.</b> Measurements shown for five seconds &mdash; label it below.`;
+        statusEl.innerHTML=`<b>Shot ${shots.length} captured.</b> Measurements stay up for five seconds. Label it below.`;
       }
     }else{
       statusEl.innerHTML=`<span class="alert">No one detected.</span> Step into frame.`;
